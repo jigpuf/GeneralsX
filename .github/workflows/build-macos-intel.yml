@@ -45,7 +45,7 @@ jobs:
           xcodebuild -version | head -n 2
 
       - name: Retry host tools
-        if: steps.host_tools.outcome == 'failure'
+        if: failure() && steps.host_tools.outcome == 'failure'
         timeout-minutes: 20
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
