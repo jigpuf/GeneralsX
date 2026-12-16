@@ -17,7 +17,7 @@ jobs:
   build-intel-app:
     name: Intel macOS 12 bundle
     runs-on: macos-15-intel
-    timeout-minutes: 240
+    timeout-minutes: 90
 
     steps:
       - name: Checkout Code
@@ -27,11 +27,35 @@ jobs:
           fetch-tags: true
 
       - name: Install host tools
+        id: host_tools
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+          HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK: "1"
         run: |
           set -euo pipefail
-          # Host tools only. Game libraries are built from source for x86_64 / minos 12.0
-          # because Homebrew bottles on this runner advertise the host OS.
-          brew install cmake ninja meson pkg-config ccache nasm glslang
+          # Host tools only. Do not upgrade formulas already on the runner:
+          # Homebrew no longer bottles Intel macOS, and an upgrade builds LLVM
+          # from source until the job timeout.
+          bash scripts/build/macos/install-macos-intel-host-tools.sh
+          cmake --version | head -n 1
+          clang --version | head -n 1
+          xcodebuild -version | head -n 2
+
+      - name: Retry host tools
+        if: steps.host_tools.outcome == 'failure'
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+          HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK: "1"
+        run: |
+          set -euo pipefail
+          echo "host tool install failed or timed out; retrying once"
+          bash scripts/build/macos/install-macos-intel-host-tools.sh
           cmake --version | head -n 1
           clang --version | head -n 1
           xcodebuild -version | head -n 2
