@@ -145,7 +145,7 @@ jobs:
           name: zerohour-intel-mac-v0.5.zip
           path: zerohour-intel-mac-v0.5.zip
           archive: false
-          retention-days: 14
+          retention-days: 90
           if-no-files-found: error
 
       - name: Upload Generals app
@@ -154,5 +154,5 @@ jobs:
           name: generals-intel-mac-v0.5.zip
           path: generals-intel-mac-v0.5.zip
           archive: false
-          retention-days: 14
+          retention-days: 90
           if-no-files-found: error
