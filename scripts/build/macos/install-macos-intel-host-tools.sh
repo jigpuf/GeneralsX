@@ -95,7 +95,12 @@ fi
 if have ccache; then
     echo "skip ccache: already on PATH"
 else
-    echo "ccache is not installed; the build continues without it"
+    echo "installing the upstream ccache binary"
+    work="$(mktemp -d)"
+    fetch "https://github.com/ccache/ccache/releases/download/v4.14.4/ccache-4.14.4-darwin.tar.gz" "${work}/ccache.tar.gz"
+    tar -xzf "${work}/ccache.tar.gz" -C "${work}"
+    install -m 755 "${work}/ccache-4.14.4-darwin/ccache" "${PREFIX}/bin/ccache"
+    rm -rf "${work}"
 fi
 
 have cmake
@@ -104,6 +109,7 @@ have meson
 have pkg-config
 have nasm
 have glslangValidator
+have ccache
 echo "host tools ready"
 
 if [[ -n "${GITHUB_ENV:-}" ]]; then
