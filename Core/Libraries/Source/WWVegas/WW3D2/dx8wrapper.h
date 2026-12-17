@@ -975,10 +975,13 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
 {
 #if defined(__APPLE__)
 	// A detail stage with no texture is sampled anyway when DETAILCOLOR_SCALE is
-	// left enabled. MoltenVK's null image is bright magenta and zeroes green,
-	// which tints water, trees, smoke, roads and decals while their alpha stays.
+	// left enabled. MoltenVK's null image is bright magenta and zeroes green.
+	// Direct IDirect3DDevice8::SetTexture calls bypass this cache, so a later
+	// null request must be sent again even when the cache already holds white.
+	bool replacedNull = false;
 	if (texture == nullptr && stage > 0) {
 		texture = Get_White_Stage_Texture();
+		replacedNull = texture != nullptr;
 	}
 #endif
   	if (stage >= MAX_TEXTURE_STAGES)
@@ -986,7 +989,11 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
   		return;
   	}
 
+#if defined(__APPLE__)
+	if (!replacedNull && Textures[stage]==texture) return;
+#else
 	if (Textures[stage]==texture) return;
+#endif
 
 	SNAPSHOT_SAY(("DX8 - SetTexture(%x) ",texture));
 

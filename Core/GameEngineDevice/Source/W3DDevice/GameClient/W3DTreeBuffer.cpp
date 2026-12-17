@@ -209,7 +209,13 @@ int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
 	}
 	DX8_ErrorCode(surface_level->UnlockRect());
 	surface_level->Release();
+#if defined(__APPLE__)
+	// D3DXFilterTexture reads this surface back empty on macOS 12 and would
+	// replace the palm texels. Sample mip 0, which was just written.
+	Get_Filter().Set_Mip_Mapping(TextureFilterClass::FILTER_TYPE_NONE);
+#else
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, (UINT)0, D3DX_FILTER_BOX));
+#endif
 	if (WW3D::Get_Texture_Reduction()) {
 		DX8_ErrorCode(Peek_D3D_Texture()->SetLOD((DWORD)WW3D::Get_Texture_Reduction()));
 	}

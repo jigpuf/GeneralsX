@@ -47,6 +47,7 @@
 //-----------------------------------------------------------------------------
 #include <stdlib.h>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 #include "W3DDevice/GameClient/TerrainTex.h"
@@ -928,18 +929,13 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 
 	if (surface_desc.Format == D3DFMT_A8R8G8B8 || surface_desc.Format == D3DFMT_X8R8G8B8) {
 #if 1
-#if 1
-		Int cellX, cellY;
-		for (cellX = 0; (UnsignedInt)cellX < surface_desc.Width; cellX++) {
-			for (cellY = 0; cellY < surface_desc.Height; cellY++) {
-				UnsignedByte *pBGR = ((UnsignedByte *)locked_rect.pBits)+(cellY*surface_desc.Width+cellX)*4;
-				pBGR[2] = 255-cellY/2;
-				pBGR[0] = cellX/2;
-				pBGR[3] = cellX/2;  // alpha.
-				pBGR[3] = 128;  // alpha.
-			}
+		// GeneralsX @bugfix Cursor 17/12/2026 This used to paint red and blue and leave
+		// green at 0. Edge texels the tile copy did not overwrite, and the mips
+		// filtered from them, sampled as bright magenta.
+		const int rowStride = locked_rect.Pitch > 0 ? locked_rect.Pitch : int(surface_desc.Width) * 4;
+		for (unsigned clearY = 0; clearY < surface_desc.Height; ++clearY) {
+			memset(static_cast<UnsignedByte *>(locked_rect.pBits) + static_cast<size_t>(clearY) * rowStride, 0, surface_desc.Width * 4);
 		}
-#endif
 #if 1
 		Int tileNdx;
 		Int pixelBytes = 4;
@@ -955,7 +951,7 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 				UnsignedByte *pBGR = htMap->getEdgeTile(tileNdx)->getRGBDataForWidth(tilePixelExtent);
 				pBGR += (tilePixelExtent-1-j)*TILE_BYTES_PER_PIXEL*tilePixelExtent; // invert to match.
 				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
+							(row)*rowStride;
 				pBGRX += column*pixelBytes;
 
 				for (i=0; i<tilePixelExtent; i++) {
@@ -978,9 +974,25 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 #endif
 #endif
 	}
+#if defined(__APPLE__)
+	std::vector<unsigned char> edgeLevel0;
+	if (surface_desc.Format == D3DFMT_A8R8G8B8 || surface_desc.Format == D3DFMT_X8R8G8B8) {
+		const int packed = surface_desc.Width * 4;
+		const int stride = locked_rect.Pitch > 0 ? locked_rect.Pitch : packed;
+		edgeLevel0.resize(static_cast<size_t>(packed) * surface_desc.Height);
+		const unsigned char *src = static_cast<const unsigned char *>(locked_rect.pBits);
+		for (unsigned y = 0; y < surface_desc.Height; ++y) {
+			memcpy(edgeLevel0.data() + static_cast<size_t>(y) * packed, src + static_cast<size_t>(y) * stride, packed);
+		}
+	}
+#endif
 	surface_level->UnlockRect();
 	surface_level->Release();
+#if defined(__APPLE__)
+	writeTerrainMips(Peek_D3D_Texture(), edgeLevel0, surface_desc.Width, surface_desc.Height);
+#else
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+#endif
 	return(surface_desc.Height);
 }
 
