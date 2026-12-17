@@ -47,6 +47,7 @@
 //-----------------------------------------------------------------------------
 #include <stdlib.h>
 #include <cstdio>
+#include <vector>
 
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
@@ -113,6 +114,69 @@ static bool lockTerrainSurface(IDirect3DTexture8 *texture, const char *where, ID
 	}
 	return true;
 }
+
+#if defined(__APPLE__)
+// GeneralsX @bugfix Cursor 17/12/2026 Build lower mips from the pixels just written.
+// D3DXFilterTexture locks the texture again. On this MoltenVK path that readback
+// is empty, so every minified sample of the terrain atlas is black.
+static void writeTerrainMips(IDirect3DTexture8 *texture, const std::vector<unsigned char> &level0, int width, int height)
+{
+	if (texture == nullptr || level0.empty() || width < 1 || height < 1) {
+		return;
+	}
+	std::vector<unsigned char> src = level0;
+	int srcW = width;
+	int srcH = height;
+	unsigned level = 1;
+	while (srcW > 1 || srcH > 1) {
+		IDirect3DSurface8 *surface = nullptr;
+		if (FAILED(texture->GetSurfaceLevel(level, &surface)) || surface == nullptr) {
+			break;
+		}
+		D3DSURFACE_DESC desc;
+		::ZeroMemory(&desc, sizeof(desc));
+		D3DLOCKED_RECT locked;
+		::ZeroMemory(&locked, sizeof(locked));
+		if (FAILED(surface->GetDesc(&desc))
+			|| (desc.Format != D3DFMT_A8R8G8B8 && desc.Format != D3DFMT_X8R8G8B8)
+			|| FAILED(surface->LockRect(&locked, nullptr, 0))
+			|| locked.pBits == nullptr) {
+			surface->Release();
+			break;
+		}
+		const int dstW = static_cast<int>(desc.Width);
+		const int dstH = static_cast<int>(desc.Height);
+		std::vector<unsigned char> dst(static_cast<size_t>(dstW) * dstH * 4u);
+		for (int y = 0; y < dstH; ++y) {
+			const int sy0 = (y * 2 < srcH) ? y * 2 : srcH - 1;
+			const int sy1 = (sy0 + 1 < srcH) ? sy0 + 1 : sy0;
+			const unsigned char *row0 = src.data() + static_cast<size_t>(sy0) * srcW * 4;
+			const unsigned char *row1 = src.data() + static_cast<size_t>(sy1) * srcW * 4;
+			unsigned char *outRow = dst.data() + static_cast<size_t>(y) * dstW * 4;
+			unsigned char *gpuRow = static_cast<unsigned char *>(locked.pBits) + static_cast<size_t>(y) * locked.Pitch;
+			for (int x = 0; x < dstW; ++x) {
+				const int sx0 = (x * 2 < srcW) ? x * 2 : srcW - 1;
+				const int sx1 = (sx0 + 1 < srcW) ? sx0 + 1 : sx0;
+				const unsigned char *p00 = row0 + sx0 * 4;
+				const unsigned char *p10 = row0 + sx1 * 4;
+				const unsigned char *p01 = row1 + sx0 * 4;
+				const unsigned char *p11 = row1 + sx1 * 4;
+				unsigned char *out = outRow + x * 4;
+				for (int channel = 0; channel < 4; ++channel) {
+					out[channel] = static_cast<unsigned char>((p00[channel] + p10[channel] + p01[channel] + p11[channel] + 2) >> 2);
+				}
+				memcpy(gpuRow + x * 4, out, 4);
+			}
+		}
+		surface->UnlockRect();
+		surface->Release();
+		src.swap(dst);
+		srcW = dstW;
+		srcH = dstH;
+		++level;
+	}
+}
+#endif
 
 /******************************************************************************
 						TerrainTextureClass
@@ -187,6 +251,7 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 		surface_level->Release();
 		return 0;
 	}
+	const int rowStride = locked_rect.Pitch > 0 ? locked_rect.Pitch : surface_desc.Width * pixelBytes;
 	{
 		Int tileNdx;
 		for (tileNdx=0; tileNdx < htMap->m_numBitmapTiles; tileNdx++) {
@@ -201,7 +266,7 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 				pBGR += (tilePixelExtent-1-j)*TILE_BYTES_PER_PIXEL*tilePixelExtent; // invert to match.
 				Int row = position.y+j;
 				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
+							(row)*rowStride;
 
 				Int column = position.x;
 				pBGRX += column*pixelBytes;
@@ -224,7 +289,7 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 			for (j=0; j<width; j++) {
 				Int row = origin.y+j;
 				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
+							(row)*rowStride;
 
 				Int column = origin.x;
 				pBGRX += column*pixelBytes;
@@ -239,23 +304,38 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 				// copy before.
 				Int row = origin.y-j-1;
 				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
+							(row)*rowStride;
 				UnsignedByte *target = pBGRX+(origin.x-4)*pixelBytes;
-				memcpy(target, target+width*surface_desc.Width*pixelBytes, (width+8)*pixelBytes);
+				memcpy(target, target+width*rowStride, (width+8)*pixelBytes);
 				// copy after.
 				row = origin.y+j;
 				pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
+							(row)*rowStride;
 				target = pBGRX+(origin.x-4)*pixelBytes;
-				memcpy(target+width*surface_desc.Width*pixelBytes, target, (width+8)*pixelBytes);
+				memcpy(target+width*rowStride, target, (width+8)*pixelBytes);
 			}
 
 		}
 
 	}
+#if defined(__APPLE__)
+	std::vector<unsigned char> level0;
+	if (pixelBytes == 4) {
+		const int packed = surface_desc.Width * pixelBytes;
+		level0.resize(static_cast<size_t>(packed) * surface_desc.Height);
+		const unsigned char *src = static_cast<const unsigned char *>(locked_rect.pBits);
+		for (unsigned y = 0; y < surface_desc.Height; ++y) {
+			memcpy(level0.data() + static_cast<size_t>(y) * packed, src + static_cast<size_t>(y) * rowStride, packed);
+		}
+	}
+#endif
 	surface_level->UnlockRect();
 	surface_level->Release();
+#if defined(__APPLE__)
+	writeTerrainMips(Peek_D3D_Texture(), level0, surface_desc.Width, surface_desc.Height);
+#else
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+#endif
 	if (WW3D::Get_Texture_Reduction()) {
 		Peek_D3D_Texture()->SetLOD(WW3D::Get_Texture_Reduction());
 	}

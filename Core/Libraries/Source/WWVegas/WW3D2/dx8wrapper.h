@@ -357,6 +357,8 @@ public:
 	static void Set_DX8_Clip_Plane(DWORD Index, CONST float* pPlane);
 	static void Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURESTAGESTATETYPE state, unsigned value);
 	static void Set_DX8_Texture(unsigned int stage, IDirect3DBaseTexture8* texture);
+	// GeneralsX @bugfix Cursor 17/12/2026 1x1 opaque white used for an unbound stage.
+	static IDirect3DBaseTexture8* Get_White_Stage_Texture();
 	static void Set_Light_Environment(LightEnvironmentClass* light_env);
 	static LightEnvironmentClass* Get_Light_Environment() { return Light_Environment; }
 	static void Set_Fog(bool enable, const Vector3 &color, float start, float end);
@@ -971,6 +973,14 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 
 WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTexture8* texture)
 {
+#if defined(__APPLE__)
+	// A detail stage with no texture is sampled anyway when DETAILCOLOR_SCALE is
+	// left enabled. MoltenVK's null image is bright magenta and zeroes green,
+	// which tints water, trees, smoke, roads and decals while their alpha stays.
+	if (texture == nullptr && stage > 0) {
+		texture = Get_White_Stage_Texture();
+	}
+#endif
   	if (stage >= MAX_TEXTURE_STAGES)
   	{	DX8CALL(SetTexture(stage, texture));
   		return;

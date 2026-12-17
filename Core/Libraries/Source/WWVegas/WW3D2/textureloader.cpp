@@ -1650,6 +1650,20 @@ bool TextureLoadTaskClass::Begin_Compressed_Load()
 		return false;
 	}
 
+	// GeneralsX @bugfix Cursor 17/12/2026 Copy using the format the device actually allocated.
+	IDirect3DSurface8 *createdSurface = nullptr;
+	if (SUCCEEDED(Peek_D3D_Texture()->GetSurfaceLevel(0, &createdSurface)) && createdSurface != nullptr) {
+		D3DSURFACE_DESC createdDesc;
+		::ZeroMemory(&createdDesc, sizeof(createdDesc));
+		if (SUCCEEDED(createdSurface->GetDesc(&createdDesc))) {
+			const WW3DFormat actual = D3DFormat_To_WW3DFormat(createdDesc.Format);
+			if (actual != WW3D_FORMAT_UNKNOWN) {
+				Format = actual;
+			}
+		}
+		createdSurface->Release();
+	}
+
 	return true;
 }
 

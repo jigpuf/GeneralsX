@@ -331,6 +331,23 @@ WW3DFormat Get_Valid_Texture_Format(WW3DFormat format, bool is_compression_allow
 	int w,h,bits;
 	bool windowed;
 	format = Promote_Unsupported_Texture_Format(format);
+#if defined(__APPLE__)
+	// GeneralsX @bugfix Cursor 17/12/2026 MoltenVK on the Intel Mac decodes BC2/BC3
+	// and some BC1 punch-through blocks as magenta while keeping the alpha mask.
+	// Opaque BC1 rocks can look right, so every DXT file is expanded here and the
+	// existing DDS block decoder writes A8R8G8B8 instead.
+	switch (format) {
+	case WW3D_FORMAT_DXT1:
+	case WW3D_FORMAT_DXT2:
+	case WW3D_FORMAT_DXT3:
+	case WW3D_FORMAT_DXT4:
+	case WW3D_FORMAT_DXT5:
+		format = WW3D_FORMAT_A8R8G8B8;
+		break;
+	default:
+		break;
+	}
+#endif
 	const DX8Caps* current_caps = DX8Wrapper::Get_Current_Caps();
 	const bool has_caps = (current_caps != nullptr);
 

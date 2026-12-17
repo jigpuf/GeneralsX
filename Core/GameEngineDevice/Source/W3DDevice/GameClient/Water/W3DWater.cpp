@@ -483,9 +483,14 @@ static bool paintWaterWhiteTexel(TextureClass *texture)
 
 static TextureClass *createWaterWhiteTexture()
 {
+#if defined(__APPLE__)
+	const WW3DFormat formats[] = { WW3D_FORMAT_A8R8G8B8, WW3D_FORMAT_X8R8G8B8 };
+	const char *names[] = { "A8R8G8B8", "X8R8G8B8" };
+#else
 	const WW3DFormat formats[] = { WW3D_FORMAT_A4R4G4B4, WW3D_FORMAT_A8R8G8B8, WW3D_FORMAT_X8R8G8B8 };
 	const char *names[] = { "A4R4G4B4", "A8R8G8B8", "X8R8G8B8" };
-	for (int index = 0; index < 3; ++index) {
+#endif
+	for (int index = 0; index < static_cast<int>(sizeof(formats) / sizeof(formats[0])); ++index) {
 		TextureClass *texture = MSGNEW("TextureClass") TextureClass(1, 1, formats[index], MIP_LEVELS_1);
 		if (paintWaterWhiteTexel(texture)) {
 			fprintf(stderr, "[GeneralsX] water white texture created with format %s\n", names[index]);

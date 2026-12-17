@@ -2904,6 +2904,29 @@ static unsigned Create_Texture_With_Fallback
 	return result;
 }
 
+// GeneralsX @bugfix Cursor 17/12/2026 Opaque white so an empty detail stage does not sample magenta.
+IDirect3DBaseTexture8 *DX8Wrapper::Get_White_Stage_Texture()
+{
+	static IDirect3DTexture8 *white = nullptr;
+	if (white != nullptr) {
+		return white;
+	}
+	if (!Is_Initted() || _Get_D3D_Device8() == nullptr) {
+		return nullptr;
+	}
+	white = _Create_DX8_Texture(1, 1, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	if (white == nullptr) {
+		return nullptr;
+	}
+	D3DLOCKED_RECT locked;
+	::ZeroMemory(&locked, sizeof(locked));
+	if (SUCCEEDED(white->LockRect(0, &locked, nullptr, 0)) && locked.pBits != nullptr) {
+		*static_cast<unsigned int *>(locked.pBits) = 0xFFFFFFFFu;
+		white->UnlockRect(0);
+	}
+	return white;
+}
+
 IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 (
 	unsigned int width,
