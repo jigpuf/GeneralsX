@@ -153,6 +153,7 @@ if old not in text and new not in text:
 path.write_text(text.replace(old, new, 1))
 print("MoltenVK extendedDynamicState follows dynamicVertexStride")
 PY
+    python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/patch-moltenvk-null-descriptor.py" "${src}"
     # Xcode on the Intel runner rejects bare ARCHS= arguments ("invalid argument").
     # Select the slice with the destination and pin minos inside the projects.
     pin_moltenvk_x64() {
