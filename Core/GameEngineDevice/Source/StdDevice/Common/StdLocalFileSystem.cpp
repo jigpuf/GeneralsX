@@ -41,6 +41,8 @@
 // The StdBIGFileSystem sets this after resolving the primary asset directory so that relative paths like
 // "Data\Scripts\SkirmishScripts.scb" can be found in the asset root when the cwd lookup fails.
 static std::filesystem::path s_assetFallbackPath;
+// GeneralsX @bugfix Cursor 19/12/2026 Base Generals loose files, searched after the Zero Hour root.
+static std::filesystem::path s_generalsFallbackPath;
 #endif
 
 StdLocalFileSystem::StdLocalFileSystem() : LocalFileSystem()
@@ -49,6 +51,72 @@ StdLocalFileSystem::StdLocalFileSystem() : LocalFileSystem()
 
 StdLocalFileSystem::~StdLocalFileSystem() {
 }
+
+#ifndef _WIN32
+// Returns the resolved path when the relative file exists under root, including a case-insensitive match.
+static bool resolveRelativeFromRoot(const std::filesystem::path& root, const std::filesystem::path& path, Int access, std::filesystem::path& resolved)
+{
+	if (root.empty() || !path.is_relative()) {
+		return false;
+	}
+
+	std::filesystem::path assetRootPath = root / path;
+	std::error_code ecAsset;
+	const bool writeAndParentExists = (access & File::WRITE) && std::filesystem::exists(assetRootPath.parent_path(), ecAsset);
+	if (std::filesystem::exists(assetRootPath, ecAsset) || writeAndParentExists) {
+		resolved = assetRootPath;
+		return true;
+	}
+
+	std::filesystem::path assetRootFixed = root;
+	std::filesystem::path assetRootCurrent = root;
+	bool assetRootFound = true;
+	for (const auto& p : path)
+	{
+		std::filesystem::path pathFixedPart;
+		std::error_code ecAssetCase;
+		if (std::filesystem::exists(assetRootCurrent / p, ecAssetCase))
+		{
+			pathFixedPart = p;
+		}
+		else
+		{
+			std::error_code ecIter;
+			for (auto& entry : std::filesystem::directory_iterator(assetRootCurrent, ecIter))
+			{
+				if (strcasecmp(entry.path().filename().string().c_str(), p.string().c_str()) == 0)
+				{
+					pathFixedPart = entry.path().filename();
+					break;
+				}
+			}
+		}
+
+		if (pathFixedPart.empty())
+		{
+			assetRootFound = false;
+			break;
+		}
+
+		assetRootFixed /= pathFixedPart;
+		assetRootCurrent /= pathFixedPart;
+	}
+
+	if (!assetRootFound) {
+		return false;
+	}
+
+	std::error_code ecAssetFixed;
+	const bool writeAndParentExistsFixed = (access & File::WRITE)
+		&& std::filesystem::exists(assetRootFixed.parent_path(), ecAssetFixed);
+	if (std::filesystem::exists(assetRootFixed, ecAssetFixed) || writeAndParentExistsFixed)
+	{
+		resolved = assetRootFixed;
+		return true;
+	}
+	return false;
+}
+#endif
 
 //DECLARE_PERF_TIMER(StdLocalFileSystem_openFile)
 static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, Int access)
@@ -127,6 +195,13 @@ static std::filesystem::path fixFilenameFromWindowsPath(const Char *filename, In
 				{
 					return assetRootFixed;
 				}
+			}
+		}
+		// GeneralsX @bugfix Cursor 19/12/2026 Base Generals loose files live beside Zero Hour Data.
+		if (!s_generalsFallbackPath.empty()) {
+			std::filesystem::path generalsResolved;
+			if (resolveRelativeFromRoot(s_generalsFallbackPath, path, access, generalsResolved)) {
+				return generalsResolved;
 			}
 		}
 		// Traverse path to try and match case-insensitively
@@ -268,6 +343,13 @@ void StdLocalFileSystem::init()
 		{
 			setAssetRootPath(AsciiString(env));
 		}
+#if RTS_ZEROHOUR
+		const char *generalsEnv = getenv("CNC_GENERALS_PATH");
+		if (generalsEnv && generalsEnv[0])
+		{
+			setGeneralsFallbackPath(AsciiString(generalsEnv));
+		}
+#endif
 	}
 #endif
 }
@@ -446,5 +528,14 @@ void StdLocalFileSystem::setAssetRootPath(const AsciiString& path)
 	fprintf(stderr, "[ASSET_ROOT] StdLocalFileSystem asset root fallback set to '%s'\n", s_assetFallbackPath.string().c_str());
 	fflush(stderr);
 	DEBUG_LOG(("StdLocalFileSystem::setAssetRootPath - asset fallback path set to '%s'", s_assetFallbackPath.string().c_str()));
+}
+
+void StdLocalFileSystem::setGeneralsFallbackPath(const AsciiString& path)
+{
+	std::string p(path.str());
+	std::replace(p.begin(), p.end(), '\\', '/');
+	s_generalsFallbackPath = std::filesystem::path(std::move(p));
+	fprintf(stderr, "[ASSET_ROOT] StdLocalFileSystem Generals fallback set to '%s'\n", s_generalsFallbackPath.string().c_str());
+	fflush(stderr);
 }
 #endif

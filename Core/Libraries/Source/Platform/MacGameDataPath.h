@@ -467,7 +467,23 @@ inline bool MacEnsureGameData(bool zeroHour)
 				generalsPath = homeGenerals;
 			} else if (!zhPath.empty() && MacIsGeneralsDataDir((zhPath + "/ZH_Generals").c_str())) {
 				generalsPath = zhPath + "/ZH_Generals";
-			} else if (!MacIsGeneralsDataDir(generalsPath.c_str())) {
+			} else if (!zhPath.empty()) {
+				// GeneralsX @bugfix Cursor 19/12/2026 Aspyr Zero Hour stores base archives in
+				// the sibling "Generals Data" folder next to "Zero Hour Data".
+				const std::string::size_type slash = zhPath.find_last_of('/');
+				if (slash != std::string::npos) {
+					const std::string parent = zhPath.substr(0, slash);
+					const char *siblingNames[] = { "/Generals Data", "/Generals" };
+					for (const char *sibling : siblingNames) {
+						const std::string candidate = parent + sibling;
+						if (MacIsGeneralsDataDir(candidate.c_str())) {
+							generalsPath = candidate;
+							break;
+						}
+					}
+				}
+			}
+			if (!MacIsGeneralsDataDir(generalsPath.c_str())) {
 				generalsPath.clear();
 			}
 		}

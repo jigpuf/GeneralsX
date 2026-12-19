@@ -21,23 +21,55 @@ endif()
 file(READ "${target}" content)
 set(dxvk_changed FALSE)
 
-if(NOT content MATCHES "GeneralsX monterey vertex stride")
-	set(needle "    bool newDynamicStrides = true;")
-	string(FIND "${content}" "${needle}" found)
-	if(found EQUAL -1)
-		message(FATAL_ERROR "DXVK vertex-stride patch point was not found in ${target}")
-	endif()
+set(stride_patch
+"    // GeneralsX monterey vertex stride: Metal rejects dynamic binding stride before macOS 14.
+    bool newDynamicStrides = m_device->features().extExtendedDynamicState.extendedDynamicState;
+#if defined(__APPLE__)
+    if (__builtin_available(macOS 14.0, *)) {
+      // The runtime can use dynamic strides when the device exposes them.
+    } else {
+      newDynamicStrides = false;
+    }
+#endif")
 
-	string(REPLACE "${needle}"
+if(content MATCHES "if \\(!__builtin_available\\(macOS 14.0, \\*\\)\\)")
+	string(REPLACE
 "    // GeneralsX monterey vertex stride: Metal rejects dynamic binding stride before macOS 14.
     bool newDynamicStrides = true;
 #if defined(__APPLE__)
     if (!__builtin_available(macOS 14.0, *))
       newDynamicStrides = false;
 #endif"
+		"${stride_patch}"
 		content "${content}")
 	set(dxvk_changed TRUE)
 	message(STATUS "Patched DXVK to bake vertex strides before macOS 14")
+elseif(NOT content MATCHES "GeneralsX monterey vertex stride")
+	set(needle "    bool newDynamicStrides = true;")
+	string(FIND "${content}" "${needle}" found)
+	if(found EQUAL -1)
+		message(FATAL_ERROR "DXVK vertex-stride patch point was not found in ${target}")
+	endif()
+
+	string(REPLACE "${needle}" "${stride_patch}" content "${content}")
+	set(dxvk_changed TRUE)
+	message(STATUS "Patched DXVK to bake vertex strides before macOS 14")
+endif()
+
+if(NOT content MATCHES "GeneralsX monterey baked stride")
+	set(stride_needle "        uint32_t stride = newDynamicStrides ? 0 : strides[i];")
+	string(FIND "${content}" "${stride_needle}" stride_found)
+	if(stride_found EQUAL -1)
+		message(FATAL_ERROR "DXVK baked-stride patch point was not found in ${target}")
+	endif()
+	string(REPLACE "${stride_needle}"
+"        // GeneralsX monterey baked stride: a static pipeline cannot use stride 0.
+        uint32_t stride = newDynamicStrides ? 0 : strides[i];
+        if (!newDynamicStrides && stride == 0)
+          stride = m_state.vi.vertexExtents[i] ? m_state.vi.vertexExtents[i] : 1;"
+		content "${content}")
+	set(dxvk_changed TRUE)
+	message(STATUS "Patched DXVK to bake a non-zero vertex stride")
 endif()
 
 if(NOT content MATCHES "GeneralsX monterey null descriptor")
@@ -65,4 +97,57 @@ endif()
 
 if(dxvk_changed)
 	file(WRITE "${target}" "${content}")
+endif()
+
+set(graphics_target "${SOURCE_DIR}/src/dxvk/dxvk_graphics.cpp")
+if(NOT EXISTS "${graphics_target}")
+	message(FATAL_ERROR "DXVK graphics source was not found: ${graphics_target}")
+endif()
+
+file(READ "${graphics_target}" graphics)
+set(graphics_changed FALSE)
+
+if(NOT graphics MATCHES "GeneralsX monterey stride feature")
+	set(library_needle
+"    if (state.viUseDynamicVertexStrides) {
+      dyInfo.dynamicStateCount = 1;
+      dyInfo.pDynamicStates = &dynamicState;
+    }")
+	string(FIND "${graphics}" "${library_needle}" library_found)
+	if(library_found EQUAL -1)
+		message(FATAL_ERROR "DXVK vertex-input library stride state was not found in ${graphics_target}")
+	endif()
+	string(REPLACE "${library_needle}"
+"    // GeneralsX monterey stride feature: do not request a dynamic stride the device rejected.
+    if (state.viUseDynamicVertexStrides
+        && m_device->features().extExtendedDynamicState.extendedDynamicState) {
+      dyInfo.dynamicStateCount = 1;
+      dyInfo.pDynamicStates = &dynamicState;
+    }"
+		graphics "${graphics}")
+
+	set(dynamic_needle
+"    if (state.useDynamicVertexStrides())
+      dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;")
+	string(FIND "${graphics}" "${dynamic_needle}" dynamic_found)
+	if(dynamic_found EQUAL -1)
+		message(FATAL_ERROR "DXVK dynamic stride state was not found in ${graphics_target}")
+	endif()
+	string(REPLACE "${dynamic_needle}"
+"    if (state.useDynamicVertexStrides()
+        && device->features().extExtendedDynamicState.extendedDynamicState)
+      dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;"
+		graphics "${graphics}")
+
+	string(REGEX MATCHALL "VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE" stride_states "${graphics}")
+	list(LENGTH stride_states stride_state_count)
+	if(NOT stride_state_count EQUAL 2)
+		message(FATAL_ERROR "DXVK graphics source still has ${stride_state_count} stride states, expected 2")
+	endif()
+	set(graphics_changed TRUE)
+	message(STATUS "Patched DXVK to request dynamic vertex strides only when the device supports them")
+endif()
+
+if(graphics_changed)
+	file(WRITE "${graphics_target}" "${graphics}")
 endif()
