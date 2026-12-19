@@ -715,7 +715,7 @@ static void loadBaseGeneralsAssetsForZH(TBigFileSystem* fileSystem, const AsciiS
 					continue;
 				}
 				const std::string name = entry.path().filename().string();
-				if (strcasecmp(name.c_str(), "Generals Data") != 0 && strcasecmp(name.c_str(), "Generals") != 0) {
+				if (!equalsIgnoreCase(name.c_str(), "Generals Data") && !equalsIgnoreCase(name.c_str(), "Generals")) {
 					continue;
 				}
 				AsciiString candidate(entry.path().string().c_str());
