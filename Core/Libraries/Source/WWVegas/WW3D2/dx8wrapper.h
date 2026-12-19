@@ -357,6 +357,8 @@ public:
 	static void Set_DX8_Clip_Plane(DWORD Index, CONST float* pPlane);
 	static void Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURESTAGESTATETYPE state, unsigned value);
 	static void Set_DX8_Texture(unsigned int stage, IDirect3DBaseTexture8* texture);
+	// GeneralsX @bugfix Cursor 17/12/2026 1x1 opaque white used for an unbound stage.
+	static IDirect3DBaseTexture8* Get_White_Stage_Texture();
 	static void Set_Light_Environment(LightEnvironmentClass* light_env);
 	static LightEnvironmentClass* Get_Light_Environment() { return Light_Environment; }
 	static void Set_Fog(bool enable, const Vector3 &color, float start, float end);
@@ -971,12 +973,27 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 
 WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTexture8* texture)
 {
+#if defined(__APPLE__)
+	// A detail stage with no texture is sampled anyway when DETAILCOLOR_SCALE is
+	// left enabled. MoltenVK's null image is bright magenta and zeroes green.
+	// Direct IDirect3DDevice8::SetTexture calls bypass this cache, so a later
+	// null request must be sent again even when the cache already holds white.
+	bool replacedNull = false;
+	if (texture == nullptr && stage > 0) {
+		texture = Get_White_Stage_Texture();
+		replacedNull = texture != nullptr;
+	}
+#endif
   	if (stage >= MAX_TEXTURE_STAGES)
   	{	DX8CALL(SetTexture(stage, texture));
   		return;
   	}
 
+#if defined(__APPLE__)
+	if (!replacedNull && Textures[stage]==texture) return;
+#else
 	if (Textures[stage]==texture) return;
+#endif
 
 	SNAPSHOT_SAY(("DX8 - SetTexture(%x) ",texture));
 
