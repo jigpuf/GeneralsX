@@ -23,7 +23,7 @@ set(dxvk_changed FALSE)
 
 set(stride_patch
 "    // GeneralsX monterey vertex stride: Metal rejects dynamic binding stride before macOS 14.
-    bool newDynamicStrides = m_device->features().extExtendedDynamicState.extendedDynamicState;
+    bool newDynamicStrides = m_device->features().vk13.extendedDynamicState;
 #if defined(__APPLE__)
     if (__builtin_available(macOS 14.0, *)) {
       // The runtime can use dynamic strides when the device exposes them.
@@ -120,7 +120,7 @@ if(NOT graphics MATCHES "GeneralsX monterey stride feature")
 	string(REPLACE "${library_needle}"
 "    // GeneralsX monterey stride feature: do not request a dynamic stride the device rejected.
     if (state.viUseDynamicVertexStrides
-        && m_device->features().extExtendedDynamicState.extendedDynamicState) {
+        && m_device->features().vk13.extendedDynamicState) {
       dyInfo.dynamicStateCount = 1;
       dyInfo.pDynamicStates = &dynamicState;
     }"
@@ -135,7 +135,7 @@ if(NOT graphics MATCHES "GeneralsX monterey stride feature")
 	endif()
 	string(REPLACE "${dynamic_needle}"
 "    if (state.useDynamicVertexStrides()
-        && device->features().extExtendedDynamicState.extendedDynamicState)
+        && device->features().vk13.extendedDynamicState)
       dyStates[dyInfo.dynamicStateCount++] = VK_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE;"
 		graphics "${graphics}")
 
