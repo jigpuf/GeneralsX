@@ -28,10 +28,11 @@ with open(plist_path, "rb") as handle:
 errors = []
 if str(plist.get("LSMinimumSystemVersion")) != "12.0":
     errors.append(f"LSMinimumSystemVersion is {plist.get('LSMinimumSystemVersion')!r}, expected 12.0")
-if str(plist.get("CFBundleShortVersionString")) != "0.9":
-    errors.append(f"CFBundleShortVersionString is {plist.get('CFBundleShortVersionString')!r}, expected 0.9")
-if str(plist.get("CFBundleVersion")) != "0.9":
-    errors.append(f"CFBundleVersion is {plist.get('CFBundleVersion')!r}, expected 0.9")
+expected_version = os.environ.get("GX_BUNDLE_VERSION", "0.10")
+if str(plist.get("CFBundleShortVersionString")) != expected_version:
+    errors.append(f"CFBundleShortVersionString is {plist.get('CFBundleShortVersionString')!r}, expected {expected_version}")
+if str(plist.get("CFBundleVersion")) != expected_version:
+    errors.append(f"CFBundleVersion is {plist.get('CFBundleVersion')!r}, expected {expected_version}")
 
 frameworks = os.path.join(app, "Contents", "Frameworks")
 required_runtime = [

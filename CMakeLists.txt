@@ -190,6 +190,12 @@ if(RTS_BUILD_GENERALS)
     add_dependencies(g_generals generalsx_big)
 endif()
 
+# GeneralsX @feature Cursor 20/12/2026 Build the Qt 6 WorldBuilder after the Zero Hour engine targets exist.
+option(RTS_BUILD_MAPEDITOR "Build the Qt 6 WorldBuilder / MapEditor" OFF)
+if(RTS_BUILD_MAPEDITOR)
+    add_subdirectory(Core/Tools/MapEditor)
+endif()
+
 if(RTS_BUILD_OPTION_TESTS)
     add_subdirectory(Tests)
 endif()

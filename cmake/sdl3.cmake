@@ -65,6 +65,19 @@ if(SAGE_USE_SDL3)
         set(SDL_QSPI OFF CACHE BOOL "Disable QSPI (unused)" FORCE)
         
         FetchContent_MakeAvailable(SDL3)
+
+        if(APPLE)
+            # GeneralsX @bugfix Cursor 20/12/2026 SDL 3.4.2 promotes an external NSView to NSWindow.contentView.
+            # WorldBuilderX embeds the 3D view in a Qt child view, so keep that view in place and
+            # attach the Metal layer to it. Game windows are not external and stay unchanged.
+            execute_process(
+                COMMAND python3 "${CMAKE_SOURCE_DIR}/scripts/build/macos/patch-sdl3-embedded-view.py" "${sdl3_SOURCE_DIR}"
+                RESULT_VARIABLE SDL3_EMBED_PATCH_RESULT
+            )
+            if(NOT SDL3_EMBED_PATCH_RESULT EQUAL 0)
+                message(FATAL_ERROR "Failed to patch SDL3 for embedded macOS views")
+            endif()
+        endif()
         
         # GeneralsX @bugfix BenderAI 22/02/2026 (updated 24/02/2026 for macOS)
         # Before SDL3_image build: force PNG discovery to platform-specific libpng
