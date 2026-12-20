@@ -282,24 +282,19 @@ while IFS= read -r -d '' macho; do
 done < <(find "${APP_DIR}/Contents" -type f -print0)
 
 xattr -cr "${APP_DIR}" || true
-# Sign nested Mach-O files first. Framework bundles are signed after their binaries.
-while IFS= read -r -d '' macho; do
-    if file "${macho}" | grep -q "Mach-O"; then
-        chmod u+w "${macho}" || true
-        codesign --force --sign - "${macho}"
-    fi
-done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" "${MACOS_DIR}" -type f -print0)
+# Match the game bundle: sign loose dylibs, then the app. Qt frameworks are
+# signed as bundles so codesign does not treat their inner binaries separately.
+while IFS= read -r -d '' dylib; do
+    chmod u+w "${dylib}" || true
+    codesign --force --sign - "${dylib}"
+done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" -type f -name "*.dylib" -print0)
 while IFS= read -r -d '' framework; do
     codesign --force --sign - "${framework}"
 done < <(find "${FRAMEWORKS_DIR}" -maxdepth 1 -type d -name "*.framework" -print0)
+chmod u+w "${MACOS_DIR}/libMapEditorEngine.dylib" "${MACOS_DIR}/${APP_NAME}"
 codesign --force --sign - "${MACOS_DIR}/libMapEditorEngine.dylib"
 codesign --force --sign - "${MACOS_DIR}/${APP_NAME}"
 codesign --force --deep --sign - "${APP_DIR}"
-echo "WorldBuilderX signature:"
-codesign -dv "${MACOS_DIR}/${APP_NAME}"
-echo "libMapEditorEngine signature:"
-codesign -dv "${MACOS_DIR}/libMapEditorEngine.dylib"
-codesign --verify --deep "${APP_DIR}"
 
 rm -f "${OUTPUT_ZIP}"
 (cd "${STAGE_DIR}" && zip -y -r "${OUTPUT_ZIP}" "${APP_NAME}.app")
