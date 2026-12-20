@@ -97,7 +97,7 @@ void dict(std::string &out, const PropertyMap &map, const char *indent)
 
 void call(std::string &out, const char *what, const ScriptCall &c, const char *indent)
 {
-	out += gxFormat("%s%s %s (%s)", indent, what, c.internalName.empty() ? "?" : c.internalName.c_str(), c.type.c_str());
+	out += gxFormat("%s%s %s (%d)", indent, what, c.internalName.empty() ? "?" : c.internalName.c_str(), c.type);
 	for (const ScriptParameter &p : c.parameters)
 	{
 		if (p.type == PARAMETER_COORD3D)
