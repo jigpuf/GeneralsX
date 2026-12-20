@@ -149,6 +149,8 @@ for known in \
     "${BUILD_DIR}/_deps/dxvk-build-macos/src/d3d9/libdxvk_d3d9.0.dylib" \
     "${BUILD_DIR}/_deps/sdl3-build/libSDL3.0.dylib" \
     "${BUILD_DIR}/_deps/sdl3-build/libSDL3.dylib" \
+    "${BUILD_DIR}/libSDL3.0.dylib" \
+    "${BUILD_DIR}/libSDL3.dylib" \
     "${PREFIX}/lib/libMoltenVK.dylib" \
     "${PREFIX}/lib/libvulkan.dylib" \
     "${PREFIX}/lib/libvulkan.1.dylib"
@@ -236,6 +238,7 @@ thin_x86_64() {
 rewrite_macho() {
     local bin="$1"
     local dep
+    chmod u+w "${bin}" || true
     thin_x86_64 "${bin}"
     while IFS= read -r dep; do
         [[ -z "${dep}" ]] && continue
@@ -279,14 +282,18 @@ while IFS= read -r -d '' macho; do
 done < <(find "${APP_DIR}/Contents" -type f -print0)
 
 xattr -cr "${APP_DIR}" || true
+# Sign nested Mach-O files first. Framework bundles are signed after their binaries.
 while IFS= read -r -d '' macho; do
     if file "${macho}" | grep -q "Mach-O"; then
+        chmod u+w "${macho}" || true
         codesign --force --sign - "${macho}"
     fi
-done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" -type f -print0)
-codesign --force --sign - "${MACOS_DIR}/libMapEditorEngine.dylib"
-codesign --force --sign - "${MACOS_DIR}/${APP_NAME}"
+done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" "${MACOS_DIR}" -type f -print0)
+while IFS= read -r -d '' framework; do
+    codesign --force --sign - "${framework}"
+done < <(find "${FRAMEWORKS_DIR}" -maxdepth 1 -type d -name "*.framework" -print0)
 codesign --force --deep --sign - "${APP_DIR}"
+codesign --verify --deep --strict "${APP_DIR}"
 
 rm -f "${OUTPUT_ZIP}"
 (cd "${STAGE_DIR}" && zip -y -r "${OUTPUT_ZIP}" "${APP_NAME}.app")
