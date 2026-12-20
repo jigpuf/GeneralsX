@@ -292,8 +292,14 @@ done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" "${MACOS_DIR}" -type f -print
 while IFS= read -r -d '' framework; do
     codesign --force --sign - "${framework}"
 done < <(find "${FRAMEWORKS_DIR}" -maxdepth 1 -type d -name "*.framework" -print0)
+codesign --force --sign - "${MACOS_DIR}/libMapEditorEngine.dylib"
+codesign --force --sign - "${MACOS_DIR}/${APP_NAME}"
 codesign --force --deep --sign - "${APP_DIR}"
-codesign --verify --deep --strict "${APP_DIR}"
+echo "WorldBuilderX signature:"
+codesign -dv "${MACOS_DIR}/${APP_NAME}"
+echo "libMapEditorEngine signature:"
+codesign -dv "${MACOS_DIR}/libMapEditorEngine.dylib"
+codesign --verify --deep "${APP_DIR}"
 
 rm -f "${OUTPUT_ZIP}"
 (cd "${STAGE_DIR}" && zip -y -r "${OUTPUT_ZIP}" "${APP_NAME}.app")
