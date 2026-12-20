@@ -295,9 +295,38 @@ inline void MacExportAssetEnv(bool zeroHour, const std::string &zhPath, const st
 	}
 }
 
+// GeneralsX @bugfix Cursor 20/12/2026 Finder starts the app with cwd "/".
+// DXVK writes its state cache relative to cwd unless DXVK_STATE_CACHE_PATH is set,
+// and create_directories then throws on the read-only root volume.
+inline void MacConfigureDxvkCache()
+{
+	const std::string support = MacSupportDir();
+	if (support.empty()) {
+		return;
+	}
+	const std::string cacheDir = support + "/dxvk-cache";
+	if (!MacEnsureDir(cacheDir)) {
+		fprintf(stderr, "WARNING: could not create %s\n", cacheDir.c_str());
+		return;
+	}
+	if (getenv("DXVK_STATE_CACHE_PATH") == nullptr) {
+		setenv("DXVK_STATE_CACHE_PATH", cacheDir.c_str(), 0);
+	}
+
+	char cwd[1024];
+	if (getcwd(cwd, sizeof(cwd)) != nullptr && strcmp(cwd, "/") == 0) {
+		if (chdir(support.c_str()) == 0) {
+			fprintf(stderr, "INFO: working directory set to %s\n", support.c_str());
+		}
+	}
+	fprintf(stderr, "INFO: DXVK_STATE_CACHE_PATH=%s\n", getenv("DXVK_STATE_CACHE_PATH"));
+	fflush(stderr);
+}
+
 inline void MacConfigureBundleRuntime()
 {
 	setenv("DXVK_WSI_DRIVER", "SDL3", 0);
+	MacConfigureDxvkCache();
 	// GeneralsX @bugfix Cursor 26/11/2026 D3DRS_PATCHSEGMENTS is logged once per draw as a warning.
 	// Keep pipeline compile errors. A launch can still override this.
 	if (getenv("DXVK_LOG_LEVEL") == nullptr) {
