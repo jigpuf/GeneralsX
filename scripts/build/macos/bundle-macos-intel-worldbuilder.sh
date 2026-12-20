@@ -275,11 +275,13 @@ rewrite_macho() {
     fi
 }
 
-while IFS= read -r -d '' macho; do
-    if file "${macho}" | grep -q "Mach-O"; then
-        rewrite_macho "${macho}"
-    fi
-done < <(find "${APP_DIR}/Contents" -type f -print0)
+# Rewrite only the editor binaries and loose dylibs. Qt framework internals
+# already have the install names macdeployqt wrote; changing them breaks signing.
+rewrite_macho "${MACOS_DIR}/${APP_NAME}"
+rewrite_macho "${MACOS_DIR}/libMapEditorEngine.dylib"
+while IFS= read -r -d '' dylib; do
+    rewrite_macho "${dylib}"
+done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" -type f -name "*.dylib" -print0)
 
 xattr -cr "${APP_DIR}" || true
 # Match the game bundle: sign loose dylibs, then the app. Qt frameworks are
