@@ -286,6 +286,7 @@ done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" -type f -name "*.dylib" -prin
 xattr -cr "${APP_DIR}" || true
 # Match the game bundle: sign loose dylibs, then the app. Qt frameworks are
 # signed as bundles so codesign does not treat their inner binaries separately.
+set -x
 while IFS= read -r -d '' dylib; do
     chmod u+w "${dylib}" || true
     codesign --force --sign - "${dylib}"
@@ -294,9 +295,11 @@ while IFS= read -r -d '' framework; do
     codesign --force --sign - "${framework}"
 done < <(find "${FRAMEWORKS_DIR}" -maxdepth 1 -type d -name "*.framework" -print0)
 chmod u+w "${MACOS_DIR}/libMapEditorEngine.dylib" "${MACOS_DIR}/${APP_NAME}"
-codesign --force --sign - "${MACOS_DIR}/libMapEditorEngine.dylib"
-codesign --force --sign - "${MACOS_DIR}/${APP_NAME}"
-codesign --force --deep --sign - "${APP_DIR}"
+file "${MACOS_DIR}/${APP_NAME}" "${MACOS_DIR}/libMapEditorEngine.dylib"
+codesign --force --sign - --verbose=4 "${MACOS_DIR}/libMapEditorEngine.dylib"
+codesign --force --sign - --verbose=4 "${MACOS_DIR}/${APP_NAME}"
+codesign --force --deep --sign - --verbose=4 "${APP_DIR}"
+set +x
 
 rm -f "${OUTPUT_ZIP}"
 (cd "${STAGE_DIR}" && zip -y -r "${OUTPUT_ZIP}" "${APP_NAME}.app")
