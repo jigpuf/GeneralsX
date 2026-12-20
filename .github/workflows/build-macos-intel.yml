@@ -205,15 +205,15 @@ jobs:
         with:
           name: generals-intel-mac-v0.10.zip
           path: generals-intel-mac-v0.10.zip
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Upload WorldBuilderX app
         uses: actions/upload-artifact@v7
         with:
           name: worldbuilderx-intel-mac-v0.10.zip
           path: worldbuilderx-intel-mac-v0.10.zip
-          archive: false
-          retention-days: 90
-          if-no-files-found: error
           archive: false
           retention-days: 90
           if-no-files-found: error
