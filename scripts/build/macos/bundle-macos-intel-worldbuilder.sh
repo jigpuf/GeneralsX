@@ -212,17 +212,18 @@ if [[ ! -f "${FRAMEWORKS_DIR}/libMoltenVK.dylib" || ! -f "${FRAMEWORKS_DIR}/libv
     exit 1
 fi
 
-cat > "${FRAMEWORKS_DIR}/MoltenVK_icd.json" <<'EOF'
+# Keep the ICD manifest in Resources. codesign treats a JSON file inside
+# Contents/Frameworks as an unsigned nested component of WorldBuilderX.
+cat > "${RESOURCES_DIR}/MoltenVK_icd.json" <<'EOF'
 {
     "file_format_version": "1.0.0",
     "ICD": {
-        "library_path": "libMoltenVK.dylib",
+        "library_path": "../Frameworks/libMoltenVK.dylib",
         "api_version": "1.3.0",
         "is_portability_driver": true
     }
 }
 EOF
-cp "${FRAMEWORKS_DIR}/MoltenVK_icd.json" "${RESOURCES_DIR}/MoltenVK_icd.json"
 
 thin_x86_64() {
     local bin="$1"
@@ -295,10 +296,8 @@ while IFS= read -r -d '' framework; do
     codesign --force --sign - "${framework}"
 done < <(find "${FRAMEWORKS_DIR}" -maxdepth 1 -type d -name "*.framework" -print0)
 chmod u+w "${MACOS_DIR}/libMapEditorEngine.dylib" "${MACOS_DIR}/${APP_NAME}"
-file "${MACOS_DIR}/${APP_NAME}" "${MACOS_DIR}/libMapEditorEngine.dylib"
-codesign --force --sign - --verbose=4 "${MACOS_DIR}/libMapEditorEngine.dylib"
-codesign --force --sign - --verbose=4 "${MACOS_DIR}/${APP_NAME}"
-codesign --force --deep --sign - --verbose=4 "${APP_DIR}"
+codesign --force --sign - "${MACOS_DIR}/libMapEditorEngine.dylib"
+codesign --force --deep --sign - "${APP_DIR}"
 set +x
 
 rm -f "${OUTPUT_ZIP}"

@@ -46,12 +46,16 @@ required_runtime = [
 ]
 for name in required_runtime:
     path = os.path.join(frameworks, name)
+    if name == "MoltenVK_icd.json" and not os.path.isfile(path):
+        path = os.path.join(app, "Contents", "Resources", name)
     if not os.path.isfile(path):
-        errors.append(f"missing dlopen/runtime file Contents/Frameworks/{name}")
+        errors.append(f"missing dlopen/runtime file {name}")
     else:
-        print(f"runtime file Contents/Frameworks/{name}")
+        print(f"runtime file {path}")
 
 icd_path = os.path.join(frameworks, "MoltenVK_icd.json")
+if not os.path.isfile(icd_path):
+    icd_path = os.path.join(app, "Contents", "Resources", "MoltenVK_icd.json")
 if os.path.isfile(icd_path):
     import json
     with open(icd_path, "r", encoding="utf-8") as icd_handle:
