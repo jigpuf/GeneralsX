@@ -284,6 +284,14 @@ while IFS= read -r -d '' dylib; do
     rewrite_macho "${dylib}"
 done < <(find "${FRAMEWORKS_DIR}" "${PLUGINS_DIR}" -type f -name "*.dylib" -print0)
 
+# Official Qt 6.5.3 macOS frameworks are universal. Keep the x86_64 slice only.
+while IFS= read -r -d '' macho; do
+    if file "${macho}" | grep -q "Mach-O"; then
+        chmod u+w "${macho}" || true
+        thin_x86_64 "${macho}"
+    fi
+done < <(find "${FRAMEWORKS_DIR}" -type f -print0)
+
 xattr -cr "${APP_DIR}" || true
 # Match the game bundle: sign loose dylibs, then the app. Qt frameworks are
 # signed as bundles so codesign does not treat their inner binaries separately.
