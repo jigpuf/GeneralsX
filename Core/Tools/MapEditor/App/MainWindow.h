@@ -519,6 +519,7 @@ private:
 	// lighting and water height. nullopt without the engine.
 	std::optional<MapEditorCore::NewMapOptions> newMapOptions(const QString &texture, QString *error);
 	void newMapDialog();
+	void randomMapDialog();
 	void openNewMap(MapModel::Map map);
 	void resizeMapDialog();
 	bool resizeMapTo(const MapEditorCore::ResizeOptions &options);

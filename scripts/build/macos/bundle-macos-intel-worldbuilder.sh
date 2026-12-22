@@ -10,7 +10,7 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 BUILD_DIR="${PROJECT_ROOT}/build/macos-vulkan-x64"
 PREFIX="${GX_PREFIX:-${HOME}/gx-prefix}"
 QT_ROOT="${QT_ROOT_DIR:-${HOME}/Qt/6.5.3/macos}"
-OUTPUT_ZIP="${OUTPUT_ZIP:-${PROJECT_ROOT}/worldbuilderx-intel-mac-v0.11.zip}"
+OUTPUT_ZIP="${OUTPUT_ZIP:-${PROJECT_ROOT}/worldbuilderx-intel-mac-v0.12.zip}"
 APP_NAME="WorldBuilderX"
 BINARY_SRC="${BUILD_DIR}/Core/WorldBuilderX"
 ENGINE_SRC="${BUILD_DIR}/Core/libMapEditorEngine.dylib"
@@ -46,9 +46,9 @@ cat > "${APP_DIR}/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key>
     <string>com.generalsx.worldbuilderx</string>
     <key>CFBundleVersion</key>
-    <string>0.11</string>
+    <string>0.12</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.11</string>
+    <string>0.12</string>
     <key>CFBundleExecutable</key>
     <string>WorldBuilderX</string>
     <key>CFBundlePackageType</key>

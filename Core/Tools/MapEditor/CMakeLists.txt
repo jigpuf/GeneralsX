@@ -75,6 +75,8 @@ add_library(MapEditorCore STATIC
 	Core/SelectionTools.h
 	Core/SidesCommands.cpp
 	Core/SidesCommands.h
+	Core/RandomMap.cpp
+	Core/RandomMap.h
 	Core/References.cpp
 	Core/References.h
 	Core/Slope.cpp
@@ -171,6 +173,7 @@ if(RTS_BUILD_MAPEDITOR_APP)
 		App/MainWindowProps.cpp
 		App/MainWindowLayers.cpp
 		App/MainWindowMapSize.cpp
+		App/MainWindowRandomMap.cpp
 		App/MainWindowPalette.cpp
 		App/MainWindowParticles.cpp
 		App/MainWindowPlacement.cpp

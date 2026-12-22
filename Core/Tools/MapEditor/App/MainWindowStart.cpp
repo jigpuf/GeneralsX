@@ -207,6 +207,8 @@ QWidget *MainWindow::buildStartPage()
 	};
 	auto *create = action(QStringLiteral("file-new"), T("New map"), T("Flat terrain with one texture, from the game data"), QStringLiteral("Ctrl+N"), true);
 	connect(create, &QPushButton::clicked, this, [this] { newMapDialog(); });
+	auto *random = action(QStringLiteral("file-new"), T("Generate Random Map"), T("A skirmish map from a seed, ready to play or edit"), QString(), true);
+	connect(random, &QPushButton::clicked, this, [this] { randomMapDialog(); });
 	auto *open = action(QStringLiteral("folder"), T("Open map"), T("From a map folder or any file"), QStringLiteral("Ctrl+O"), true);
 	connect(open, &QPushButton::clicked, this, [this] { openDialog(); });
 	const AutosaveInfo pending = autosaveInfo();

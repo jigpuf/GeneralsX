@@ -175,6 +175,7 @@ void MainWindow::buildMenus(QMenuBar *bar)
 {
 	QMenu *file = bar->addMenu(T("File"));
 	file->addAction(T("New map..."), QKeySequence::New, this, [this] { newMapDialog(); });
+	file->addAction(T("Generate Random Map..."), this, [this] { randomMapDialog(); });
 	file->addAction(T("Open..."), QKeySequence::Open, this, [this] { openDialog(); });
 	QMenu *recent = file->addMenu(T("Recent maps"));
 	for (std::size_t i = 0; i < m_state.recent.size() && i < 10; ++i)

@@ -28,6 +28,7 @@
 #include "Core/MapPreview.h"
 #include "Core/MapSettingsCommands.h"
 #include "Core/MapSize.h"
+#include "Core/RandomMap.h"
 #include "Core/PlacementCommands.h"
 #include "Core/ScriptCommands.h"
 #include "Core/ScriptExchange.h"
@@ -3415,6 +3416,73 @@ static void testParticleIni()
 	CHECK(names.size() == 2 && names[0] == "A" && names[1] == "B");
 }
 
+static void testRandomMap()
+{
+	using namespace MapEditorCore;
+	const RandomBiome biomes[] = {RandomBiome::Desert, RandomBiome::Temperate, RandomBiome::Snow, RandomBiome::Urban};
+	const int playerCounts[] = {2, 4, 6, 8};
+	for (RandomBiome biome : biomes)
+	{
+		for (int players : playerCounts)
+		{
+			RandomMapOptions options;
+			options.seed = static_cast<std::uint32_t>(100 + players * 10 + static_cast<int>(biome));
+			options.players = players;
+			options.biome = biome;
+			options.size = RandomSize::Small;
+			options.symmetry = RandomSymmetry::Mirror;
+			options.hills = RandomHills::Moderate;
+			options.water = (players == 4) ? RandomWater::River : RandomWater::None;
+			options.resources = RandomResources::Standard;
+			Map map = generateRandomMap(options);
+			CHECK(map.heightMap.has_value() && map.objects.has_value() && map.sides.has_value());
+			int starts = 0;
+			for (const MapObject &object : *map.objects)
+			{
+				const auto name = object.properties.getAscii("waypointName");
+				if (name && startNumber(*name) > 0)
+					++starts;
+			}
+			CHECK(starts == players);
+
+			const HeightMap &hm = *map.heightMap;
+			bool padsFlat = true;
+			for (const MapObject &object : *map.objects)
+			{
+				const auto name = object.properties.getAscii("waypointName");
+				if (!name || startNumber(*name) == 0)
+					continue;
+				const int cx = hm.borderSize + static_cast<int>(object.x / 10.0f);
+				const int cy = hm.borderSize + static_cast<int>(object.y / 10.0f);
+				const std::uint8_t height = hm.heights[static_cast<std::size_t>(cy * hm.width + cx)];
+				for (int y = cy - 8; y <= cy + 8 && padsFlat; ++y)
+					for (int x = cx - 8; x <= cx + 8; ++x)
+						if (hm.heights[static_cast<std::size_t>(y * hm.width + x)] != height)
+							padsFlat = false;
+			}
+			CHECK(padsFlat);
+
+			MapCheckInput input;
+			input.templateKnown = [](const std::string &name) {
+				return name == "*Waypoints/Waypoint" || name == "SupplyDock" || name == "TechOilDerrick"
+					|| name == "TechHospital" || name == "TechArtilleryPlatform" || name == "TechReinforcementPad"
+					|| name == "TreePine";
+			};
+			input.factionKnown = [](const std::string &faction) {
+				return faction.empty() || faction == "FactionCivilian";
+			};
+			CHECK(checkMap(map, input).empty());
+
+			const WriteResult written = writeMap(map);
+			CHECK(written.ok());
+			const ReadResult read = readMap(written.bytes);
+			CHECK(read.ok() && sameContent(map, read.map));
+		}
+	}
+	CHECK(randomMapSeed("42") == 42);
+	CHECK(randomMapSeed("desert") == randomMapSeed("desert"));
+}
+
 int main(int argc, char **argv)
 {
 	// Writes the test map, uncompressed, as seed for tools/fuzz (FuzzMapReader).
@@ -3482,6 +3550,7 @@ int main(int argc, char **argv)
 	testStartPositions();
 	testWaterRaster();
 	testSymmetry();
+	testRandomMap();
 	std::printf("\n%d checks, %d failures\n", s_checks, s_failures);
 	return (s_failures == 0) ? 0 : 1;
 }
