@@ -25,7 +25,7 @@ namespace MapEditorApp
 namespace
 {
 
-QString pickTexture(const std::vector<MeTerrainInfo> &terrains, const char *preferred, const char *hint)
+QString pickRandomTexture(const std::vector<MeTerrainInfo> &terrains, const char *preferred, const char *hint)
 {
 	for (const MeTerrainInfo &info : terrains)
 		if (!info.blendEdge && std::strcmp(info.name, preferred) == 0)
@@ -191,9 +191,9 @@ void MainWindow::randomMapDialog()
 		groundHint = "Asphalt";
 		groundName = "AsphaltType1";
 	}
-	const QString ground = pickTexture(engine.terrains(), groundName, groundHint);
-	const QString patch = pickTexture(engine.terrains(), "DirtRoadType1", "Dirt");
-	const QString cliff = pickTexture(engine.terrains(), "CliffMediumType8", "Cliff");
+	const QString ground = pickRandomTexture(engine.terrains(), groundName, groundHint);
+	const QString patch = pickRandomTexture(engine.terrains(), "DirtRoadType1", "Dirt");
+	const QString cliff = pickRandomTexture(engine.terrains(), "CliffMediumType8", "Cliff");
 	auto applyTexture = [&](const QString &name, std::string &outName, std::int32_t &tiles, std::int32_t &width) {
 		outName = name.toStdString();
 		if (const MeTerrainInfo *info = terrainNamed(engine.terrains(), name))
