@@ -80,6 +80,7 @@ public:
 	virtual void reset(void);
 	virtual void update(void);
 	virtual void execute(void);
+	virtual void setQuitting(Bool quitting);
 	virtual void serviceWindowsOS(void);
 	virtual Bool isActive(void);
 	virtual void setIsActive(Bool isActive);

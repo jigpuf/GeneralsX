@@ -29,6 +29,9 @@
 #ifndef _WIN32
 
 #include "SDL3GameEngine.h"
+#ifdef __APPLE__
+#include "MacQuit.h"
+#endif
 #include "NullAudioDevice/NullAudioManager.h"
 // GeneralsX @build Mr. Meeseeks 16/06/2026 Make audio headers mutually exclusive to avoid redefinition conflicts
 #ifdef SAGE_USE_MINIAUDIO
@@ -448,6 +451,15 @@ void SDL3GameEngine::reset(void)
 /**
  * From GameEngine: update() - per-frame update
  */
+void SDL3GameEngine::setQuitting(Bool quitting)
+{
+	GameEngine::setQuitting(quitting);
+#ifdef __APPLE__
+	if (quitting)
+		Platform::MacBeginQuit(TheSDL3Window);
+#endif
+}
+
 void SDL3GameEngine::update(void)
 {
 	pollSDL3Events();
@@ -472,6 +484,11 @@ void SDL3GameEngine::execute(void)
 #else
 	GameEngine::execute();
 	fprintf(stderr, "INFO: SDL3GameEngine::execute() - exited main loop\n");
+#ifdef __APPLE__
+	// GeneralsX @bugfix Cursor 24/12/2026 Window close sets m_quitting directly.
+	// Leave fullscreen before the engine destructor tears down DXVK.
+	Platform::MacBeginQuit(TheSDL3Window);
+#endif
 #endif
 }
 

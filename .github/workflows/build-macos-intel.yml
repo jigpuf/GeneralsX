@@ -170,18 +170,18 @@ jobs:
       - name: Verify bundle architecture and deployment target
         run: |
           set -euo pipefail
-          ./scripts/build/macos/verify-macos-intel-bundle.sh zerohour-intel-mac-v0.12.zip \
+          ./scripts/build/macos/verify-macos-intel-bundle.sh zerohour-intel-mac-v0.13.zip \
             2>&1 | tee logs/verify_zh_intel.log
-          ./scripts/build/macos/verify-macos-intel-bundle.sh generals-intel-mac-v0.12.zip \
+          ./scripts/build/macos/verify-macos-intel-bundle.sh generals-intel-mac-v0.13.zip \
             2>&1 | tee logs/verify_generals_intel.log
-          ./scripts/build/macos/verify-macos-intel-bundle.sh worldbuilderx-intel-mac-v0.12.zip \
+          ./scripts/build/macos/verify-macos-intel-bundle.sh worldbuilderx-intel-mac-v0.13.zip \
             2>&1 | tee logs/verify_worldbuilder_intel.log
 
       - name: Smoke test data-missing launch
         run: |
           set -euo pipefail
           mkdir -p logs
-          ./scripts/build/macos/smoke-macos-intel.sh zerohour-intel-mac-v0.12.zip \
+          ./scripts/build/macos/smoke-macos-intel.sh zerohour-intel-mac-v0.13.zip \
             2>&1 | tee logs/smoke_zh_intel.log
 
       - name: Upload build logs
@@ -195,8 +195,8 @@ jobs:
       - name: Upload Zero Hour app
         uses: actions/upload-artifact@v7
         with:
-          name: zerohour-intel-mac-v0.12.zip
-          path: zerohour-intel-mac-v0.12.zip
+          name: zerohour-intel-mac-v0.13.zip
+          path: zerohour-intel-mac-v0.13.zip
           archive: false
           retention-days: 90
           if-no-files-found: error
@@ -204,8 +204,8 @@ jobs:
       - name: Upload Generals app
         uses: actions/upload-artifact@v7
         with:
-          name: generals-intel-mac-v0.12.zip
-          path: generals-intel-mac-v0.12.zip
+          name: generals-intel-mac-v0.13.zip
+          path: generals-intel-mac-v0.13.zip
           archive: false
           retention-days: 90
           if-no-files-found: error
@@ -213,8 +213,8 @@ jobs:
       - name: Upload WorldBuilderX app
         uses: actions/upload-artifact@v7
         with:
-          name: worldbuilderx-intel-mac-v0.12.zip
-          path: worldbuilderx-intel-mac-v0.12.zip
+          name: worldbuilderx-intel-mac-v0.13.zip
+          path: worldbuilderx-intel-mac-v0.13.zip
           archive: false
           retention-days: 90
           if-no-files-found: error

@@ -50,6 +50,7 @@
 #include "SDL3GameEngine.h"
 #if defined(__APPLE__)
 #include "MacGameDataPath.h"
+#include "MacQuit.h"
 #endif
 
 // DXVK WSI
@@ -395,6 +396,9 @@ int main(int argc, char* argv[])
 
 	// Cleanup SDL3 resources
 	if (TheSDL3Window) {
+#ifdef __APPLE__
+		Platform::MacReleaseFullscreen(TheSDL3Window);
+#endif
 		SDL_DestroyWindow(TheSDL3Window);
 		TheSDL3Window = nullptr;
 		ApplicationHWnd = nullptr;
