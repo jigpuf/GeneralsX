@@ -86,7 +86,8 @@ build_libpng() {
 }
 
 build_ffmpeg() {
-    if [[ -f "${PREFIX}/lib/pkgconfig/libavcodec.pc" ]] && minos_ok "${PREFIX}/lib/libavcodec.dylib" 2>/dev/null; then
+    if [[ -f "${PREFIX}/lib/pkgconfig/libavcodec.pc" ]] && minos_ok "${PREFIX}/lib/libavcodec.dylib" 2>/dev/null \
+        && [[ -f "${PREFIX}/.ffmpeg-game-audio" ]]; then
         echo "FFmpeg already built in ${PREFIX}"
         return 0
     fi
@@ -114,9 +115,9 @@ build_ffmpeg() {
         --enable-avutil \
         --enable-swscale \
         --enable-swresample \
-        --enable-decoder=bink,binkaudio_dct,binkaudio_rdft \
-        --enable-demuxer=bink \
-        --enable-parser=bink \
+        --enable-decoder=bink,binkaudio_dct,binkaudio_rdft,pcm_s16le,pcm_u8,pcm_s16be,adpcm_ima_wav,mp3 \
+        --enable-demuxer=bink,wav,mp3 \
+        --enable-parser=bink,mpegaudio \
         --enable-protocol=file \
         --enable-pthreads \
         --disable-xlib \
@@ -125,6 +126,8 @@ build_ffmpeg() {
         --extra-ldflags="-arch x86_64 -mmacosx-version-min=12.0"
     make -j"$(sysctl -n hw.ncpu)"
     make install
+    # MiniAudio decodes game WAV/MP3 through this FFmpeg. Bink-only builds play video and stay silent.
+    touch "${PREFIX}/.ffmpeg-game-audio"
     popd >/dev/null
     rm -rf "${src}" "${SRC_ROOT}/ffmpeg.tar.gz"
 }

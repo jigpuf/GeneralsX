@@ -437,14 +437,16 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 	// This avoids miniaudio's built-in decoders which hang on MP3 via VFS.
 	File *file = gxOpenAudioFile(fileToPlay.str());
 	if (!file) {
-		DEBUG_LOG(("MiniAudio: Failed to open file: %s\n", fileToPlay.str()));
+		fprintf(stderr, "AUDIO: failed to open %s\n", fileToPlay.str());
+		fflush(stderr);
 		releasePlayingAudio(audio);
 		return;
 	}
 
 	FFmpegFile *ffmpegFile = NEW FFmpegFile();
 	if (!ffmpegFile->open(file)) {
-		DEBUG_LOG(("MiniAudio: Failed to open FFmpeg file: %s\n", fileToPlay.str()));
+		fprintf(stderr, "AUDIO: FFmpeg could not decode %s\n", fileToPlay.str());
+		fflush(stderr);
 		delete ffmpegFile;
 		releasePlayingAudio(audio);
 		return;
@@ -490,7 +492,8 @@ void MiniAudioManager::playAudioEvent(AudioRequest *req)
 	ffmpegFile = NULL;
 
 	if (pcmData.empty() || sampleRate == 0 || bytesPerSample == 0) {
-		DEBUG_LOG(("MiniAudio: No audio data decoded from: %s\n", fileToPlay.str()));
+		fprintf(stderr, "AUDIO: no samples decoded from %s\n", fileToPlay.str());
+		fflush(stderr);
 		releasePlayingAudio(audio);
 		return;
 	}
@@ -1517,9 +1520,79 @@ Bool MiniAudioManager::startNextLoop(PlayingAudio *looping)
 	ma_uint32 flags = MA_SOUND_FLAG_NO_SPATIALIZATION | MA_SOUND_FLAG_NO_PITCH;
 	if (looping->m_type == PAT_3DSample) flags = 0;
 
+#ifdef RTS_HAS_FFMPEG
+	// The first play decodes through FFmpeg. Looping must use the same path: this
+	// FFmpeg build is the one that can read the game's WAV and MP3 files, and
+	// miniaudio's VFS decoder is not what the Intel bundle relies on.
+	ma_result result = MA_ERROR;
+	{
+		File *file = gxOpenAudioFile(fileToPlay.str());
+		if (!file) {
+			fprintf(stderr, "AUDIO: failed to open loop %s\n", fileToPlay.str());
+			fflush(stderr);
+			return false;
+		}
+		FFmpegFile *ffmpegFile = NEW FFmpegFile();
+		if (!ffmpegFile->open(file)) {
+			fprintf(stderr, "AUDIO: FFmpeg could not decode loop %s\n", fileToPlay.str());
+			fflush(stderr);
+			delete ffmpegFile;
+			return false;
+		}
+		std::vector<uint8_t> pcmData;
+		int sampleRate = 0;
+		int channels = 0;
+		int bytesPerSample = 0;
+		ffmpegFile->setFrameCallback([&](AVFrame *frame, int, int stream_type, void *) {
+			if (stream_type != AVMEDIA_TYPE_AUDIO)
+				return;
+			sampleRate = frame->sample_rate;
+			channels = frame->ch_layout.nb_channels;
+			bytesPerSample = av_get_bytes_per_sample(static_cast<AVSampleFormat>(frame->format));
+			const int frameSize = av_samples_get_buffer_size(NULL, channels, frame->nb_samples,
+				static_cast<AVSampleFormat>(frame->format), 1);
+			if (frameSize <= 0)
+				return;
+			if (av_sample_fmt_is_planar(static_cast<AVSampleFormat>(frame->format))) {
+				for (int s = 0; s < frame->nb_samples; s++) {
+					for (int c = 0; c < channels; c++) {
+						const uint8_t *src = frame->data[c] + s * bytesPerSample;
+						pcmData.insert(pcmData.end(), src, src + bytesPerSample);
+					}
+				}
+			} else {
+				pcmData.insert(pcmData.end(), frame->data[0], frame->data[0] + frameSize);
+			}
+		});
+		while (ffmpegFile->decodePacket()) {}
+		delete ffmpegFile;
+		ma_format maFmt = ma_format_unknown;
+		if (bytesPerSample == 1) maFmt = ma_format_u8;
+		else if (bytesPerSample == 2) maFmt = ma_format_s16;
+		else if (bytesPerSample == 4) maFmt = ma_format_f32;
+		if (pcmData.empty() || sampleRate == 0 || maFmt == ma_format_unknown) {
+			fprintf(stderr, "AUDIO: no loop samples decoded from %s\n", fileToPlay.str());
+			fflush(stderr);
+			return false;
+		}
+		if (looping->m_audioBuffer) {
+			ma_audio_buffer_uninit(looping->m_audioBuffer);
+		} else {
+			looping->m_audioBuffer = (ma_audio_buffer *)malloc(sizeof(ma_audio_buffer));
+		}
+		ma_audio_buffer_config abConfig = ma_audio_buffer_config_init(maFmt, channels,
+			pcmData.size() / ma_get_bytes_per_frame(maFmt, channels), pcmData.data(), NULL);
+		if (ma_audio_buffer_init_copy(&abConfig, looping->m_audioBuffer) != MA_SUCCESS)
+			return false;
+		looping->m_audioBuffer->ref.sampleRate = sampleRate;
+		result = ma_sound_init_from_data_source(&m_engine, looping->m_audioBuffer, flags,
+			(looping->m_type == PAT_3DSample) ? &m_sound3DGroup : &m_soundGroup, looping->m_sound);
+	}
+#else
 	ma_result result = ma_sound_init_from_file(&m_engine, fileToPlay.str(), flags,
 		(looping->m_type == PAT_3DSample) ? &m_sound3DGroup : &m_soundGroup,
 		NULL, looping->m_sound);
+#endif
 
 	if (result == MA_SUCCESS) {
 		// GeneralsX @bugfix Mr. Meeseeks 19/06/2026 - Initialize loop volume using adjustPlayingVolume
