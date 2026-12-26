@@ -219,6 +219,12 @@ WindowLayout *OptionsLayout = nullptr;
 
 static OptionPreferences *pref = nullptr;
 
+// GeneralsX @bugfix Cursor 20/12/2026 A missing OptionsMenu.wnd control must keep the current setting.
+static Bool optionChecked(GameWindow *box, Bool fallback)
+{
+	return box ? GadgetCheckBoxIsChecked(box) : fallback;
+}
+
 static void setDefaults()
 {
 	constexpr const Bool ModifyDisplaySettings = FALSE;
@@ -393,7 +399,7 @@ static void saveOptions()
 	//
 	//-------------------------------------------------------------------------------------------------
 	// language filter
-	if( GadgetCheckBoxIsChecked( checkLanguageFilter ) )
+	if( optionChecked( checkLanguageFilter, TheGlobalData->m_languageFilterPref ) )
 	{
 			//GadgetCheckBoxSetChecked( checkLanguageFilter, true);
 			TheWritableGlobalData->m_languageFilterPref = true;
@@ -415,6 +421,8 @@ static void saveOptions()
  		//-------------------------------------------------------------------------------------------------
  		// Texture resolution slider
 		{
+		 		if (sliderTextureResolution)
+		 		{
 		 		val = 2 - GadgetSliderGetPosition(sliderTextureResolution);
 
 				AsciiString prefString;
@@ -423,41 +431,42 @@ static void saveOptions()
 
 				TheWritableGlobalData->m_textureReductionFactor = val;
 				TheGameClient->setTextureLOD(val);
+		 		}
 		}
 
-		TheWritableGlobalData->m_useShadowVolumes = GadgetCheckBoxIsChecked( check3DShadows );
+		TheWritableGlobalData->m_useShadowVolumes = optionChecked( check3DShadows, TheGlobalData->m_useShadowVolumes );
 		(*pref)["UseShadowVolumes"] = TheWritableGlobalData->m_useShadowVolumes ? "yes" : "no";
 
-		TheWritableGlobalData->m_useShadowDecals = GadgetCheckBoxIsChecked( check2DShadows );
+		TheWritableGlobalData->m_useShadowDecals = optionChecked( check2DShadows, TheGlobalData->m_useShadowDecals );
 		(*pref)["UseShadowDecals"] = TheWritableGlobalData->m_useShadowDecals ? "yes" : "no";
 
-		TheWritableGlobalData->m_useCloudMap = GadgetCheckBoxIsChecked( checkCloudShadows );
+		TheWritableGlobalData->m_useCloudMap = optionChecked( checkCloudShadows, TheGlobalData->m_useCloudMap );
 		(*pref)["UseCloudMap"] = TheGlobalData->m_useCloudMap ? "yes" : "no";
 
-		TheWritableGlobalData->m_useLightMap = GadgetCheckBoxIsChecked( checkGroundLighting );
+		TheWritableGlobalData->m_useLightMap = optionChecked( checkGroundLighting, TheGlobalData->m_useLightMap );
 		(*pref)["UseLightMap"] = TheGlobalData->m_useLightMap ? "yes" : "no";
 
-		TheWritableGlobalData->m_showSoftWaterEdge = GadgetCheckBoxIsChecked( checkSmoothWater );
+		TheWritableGlobalData->m_showSoftWaterEdge = optionChecked( checkSmoothWater, TheGlobalData->m_showSoftWaterEdge );
 		(*pref)["ShowSoftWaterEdge"] = TheGlobalData->m_showSoftWaterEdge ? "yes" : "no";
 
-		TheWritableGlobalData->m_useDrawModuleLOD = !GadgetCheckBoxIsChecked( checkExtraAnimations );
+		TheWritableGlobalData->m_useDrawModuleLOD = !optionChecked( checkExtraAnimations, !TheGlobalData->m_useDrawModuleLOD );
 		TheWritableGlobalData->m_useTreeSway = !TheWritableGlobalData->m_useDrawModuleLOD;	//borrow same setting.
 		(*pref)["ExtraAnimations"] = TheGlobalData->m_useDrawModuleLOD ? "no" : "yes";
 
-		TheWritableGlobalData->m_enableDynamicLOD = !GadgetCheckBoxIsChecked( checkNoDynamicLod );
+		TheWritableGlobalData->m_enableDynamicLOD = !optionChecked( checkNoDynamicLod, !TheGlobalData->m_enableDynamicLOD );
 		(*pref)["DynamicLOD"] = TheGlobalData->m_enableDynamicLOD ? "yes" : "no";
 
-		TheWritableGlobalData->m_useHeatEffects = GadgetCheckBoxIsChecked( checkHeatEffects );
+		TheWritableGlobalData->m_useHeatEffects = optionChecked( checkHeatEffects, TheGlobalData->m_useHeatEffects );
 		(*pref)["HeatEffects"] = TheGlobalData->m_useHeatEffects ? "yes" : "no";
 
 		// Never write this out
 		//TheWritableGlobalData->m_useFpsLimit = !GadgetCheckBoxIsChecked( checkUnlockFps );
 		//(*pref)["FPSLimit"] = TheGlobalData->m_useFpsLimit ? "yes" : "no";
 
-		TheWritableGlobalData->m_enableBehindBuildingMarkers = GadgetCheckBoxIsChecked( checkBuildingOcclusion );
+		TheWritableGlobalData->m_enableBehindBuildingMarkers = optionChecked( checkBuildingOcclusion, TheGlobalData->m_enableBehindBuildingMarkers );
 		(*pref)["BuildingOcclusion"] = TheWritableGlobalData->m_enableBehindBuildingMarkers ? "yes" : "no";
 
-		TheWritableGlobalData->m_useTrees = GadgetCheckBoxIsChecked( checkProps);
+		TheWritableGlobalData->m_useTrees = optionChecked( checkProps, TheGlobalData->m_useTrees );
 		(*pref)["ShowTrees"] = TheWritableGlobalData->m_useTrees ? "yes" : "no";
 
  		//-------------------------------------------------------------------------------------------------
@@ -465,12 +474,15 @@ static void saveOptions()
 		{
 				AsciiString prefString;
 
+		 		if (sliderParticleCap)
+		 		{
 		 		val = GadgetSliderGetPosition(sliderParticleCap);
 
 				prefString.format("%d",val);
 				(*pref)["MaxParticleCount"] = prefString;
 
 				TheWritableGlobalData->m_maxParticleCount = val;
+		 		}
 		}
 	}
 
@@ -573,7 +585,7 @@ static void saveOptions()
 
 	//-------------------------------------------------------------------------------------------------
 	// mouse mode
-	TheWritableGlobalData->m_useAlternateMouse = GadgetCheckBoxIsChecked(checkAlternateMouse);
+	TheWritableGlobalData->m_useAlternateMouse = optionChecked(checkAlternateMouse, TheGlobalData->m_useAlternateMouse);
 	(*pref)["UseAlternateMouse"] = TheWritableGlobalData->m_useAlternateMouse ? "yes" : "no";
 
 	// TheSuperHackers @todo Add check box ?
@@ -583,10 +595,10 @@ static void saveOptions()
 		TheWritableGlobalData->m_useRightMouseScrollWithAlternateMouse = useRightMouseScrollWithAlternateMouse;
 	}
 
-	TheWritableGlobalData->m_clientRetaliationModeEnabled = GadgetCheckBoxIsChecked(checkRetaliation);
+	TheWritableGlobalData->m_clientRetaliationModeEnabled = optionChecked(checkRetaliation, TheGlobalData->m_clientRetaliationModeEnabled);
 	(*pref)["Retaliation"] = TheWritableGlobalData->m_clientRetaliationModeEnabled? "yes" : "no";
 
-	TheWritableGlobalData->m_doubleClickAttackMove = GadgetCheckBoxIsChecked( checkDoubleClickAttackMove );
+	TheWritableGlobalData->m_doubleClickAttackMove = optionChecked( checkDoubleClickAttackMove, TheGlobalData->m_doubleClickAttackMove );
 	(*pref)["UseDoubleClickAttackMove"] = TheWritableGlobalData->m_doubleClickAttackMove ? "yes" : "no";
 
 	// TheSuperHackers @todo Add combo box ?
@@ -908,12 +920,14 @@ static void DestroyOptionsLayout() {
 
 static void showAdvancedOptions()
 {
-	WinAdvancedDisplay->winHide(FALSE);
+	if (WinAdvancedDisplay)
+		WinAdvancedDisplay->winHide(FALSE);
 }
 
 static void acceptAdvancedOptions()
 {
-	WinAdvancedDisplay->winHide(TRUE);
+	if (WinAdvancedDisplay)
+		WinAdvancedDisplay->winHide(TRUE);
 }
 
 static void cancelAdvancedOptions()
@@ -921,7 +935,8 @@ static void cancelAdvancedOptions()
 	//restore the detail selection back to initial state
 	GadgetComboBoxSetSelectedPos(comboBoxDetail, (Int)TheGameLODManager->getStaticLODLevel());
 
-	WinAdvancedDisplay->winHide(TRUE);
+	if (WinAdvancedDisplay)
+		WinAdvancedDisplay->winHide(TRUE);
 }
 
 // TheSuperHackers @tweak Now prints additional version information in the version label.
@@ -1070,7 +1085,8 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	sliderParticleCapID = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:ParticleCapSlider" );
   sliderParticleCap = TheWindowManager->winGetWindowFromId( nullptr, sliderParticleCapID );
 
-	WinAdvancedDisplay->winHide(TRUE);
+	if (WinAdvancedDisplay)
+		WinAdvancedDisplay->winHide(TRUE);
 
 	Color color =  GameMakeColor(255,255,255,255);
 

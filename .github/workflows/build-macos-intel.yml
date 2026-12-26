@@ -1,0 +1,220 @@
+name: Build macOS Intel
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - intel-monterey
+  workflow_dispatch:
+
+concurrency:
+  group: macos-intel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-intel-app:
+    name: Intel macOS 12 bundle
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Install host tools
+        id: host_tools
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+          HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK: "1"
+        run: |
+          set -euo pipefail
+          # Host tools only. Do not upgrade formulas already on the runner:
+          # Homebrew no longer bottles Intel macOS, and an upgrade builds LLVM
+          # from source until the job timeout.
+          bash scripts/build/macos/install-macos-intel-host-tools.sh
+          cmake --version | head -n 1
+          clang --version | head -n 1
+          xcodebuild -version | head -n 2
+
+      - name: Retry host tools
+        if: failure() && steps.host_tools.outcome == 'failure'
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+          HOMEBREW_NO_BOTTLE_SOURCE_FALLBACK: "1"
+        run: |
+          set -euo pipefail
+          echo "host tool install failed or timed out; retrying once"
+          bash scripts/build/macos/install-macos-intel-host-tools.sh
+          cmake --version | head -n 1
+          clang --version | head -n 1
+          xcodebuild -version | head -n 2
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: 'ffc071e0c08432c60c9b64f00334c0227667931b'
+
+      - name: Restore vcpkg binary cache
+        id: vcpkg_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-bincache
+          key: vcpkg-bincache-macos-15-intel-x64-12-${{ hashFiles('vcpkg.json', 'cmake/triplets/x64-osx.cmake', 'cmake/ports/**') }}
+
+      - name: Configure vcpkg cache directory
+        run: |
+          cacheDir="${{ github.workspace }}/vcpkg-bincache"
+          mkdir -p "$cacheDir"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$cacheDir" >> "$GITHUB_ENV"
+          echo "VCPKG_BINARY_SOURCES=clear;files,$cacheDir,readwrite" >> "$GITHUB_ENV"
+
+      - name: Restore built macOS 12 dependencies
+        id: dep_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/gx-prefix
+          key: gx-prefix-macos12-x64-${{ hashFiles('scripts/build/macos/build-macos-intel-deps.sh') }}
+
+      - name: Build x86_64 dependencies (minos 12.0)
+        run: |
+          set -euo pipefail
+          chmod +x scripts/build/macos/build-macos-intel-deps.sh \
+            scripts/build/macos/bundle-macos-intel.sh \
+            scripts/build/macos/verify-macos-intel-bundle.sh \
+            scripts/build/macos/smoke-macos-intel.sh
+          ./scripts/build/macos/build-macos-intel-deps.sh
+          echo "VULKAN_SDK=$HOME/gx-prefix" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$HOME/gx-prefix/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Save built macOS 12 dependencies
+        if: steps.dep_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/gx-prefix
+          key: gx-prefix-macos12-x64-${{ hashFiles('scripts/build/macos/build-macos-intel-deps.sh') }}
+
+      - name: Install Qt 6.5.3 for macOS 12
+        run: |
+          set -euo pipefail
+          QT_ROOT="${HOME}/Qt/6.5.3/macos"
+          if [[ ! -x "${QT_ROOT}/bin/macdeployqt" ]]; then
+            python3 -m venv "${HOME}/aqt-venv"
+            "${HOME}/aqt-venv/bin/pip" install 'aqtinstall==3.1.21'
+            "${HOME}/aqt-venv/bin/aqt" install-qt mac desktop 6.5.3 clang_64 -O "${HOME}/Qt" --archives qtbase qtsvg qttools
+          fi
+          test -x "${QT_ROOT}/bin/macdeployqt"
+          echo "QT_ROOT_DIR=${QT_ROOT}" >> "${GITHUB_ENV}"
+          echo "CMAKE_PREFIX_PATH=${QT_ROOT}" >> "${GITHUB_ENV}"
+          "${QT_ROOT}/bin/macdeployqt" -h >/dev/null || true
+          # Official Qt 6.5.3 macOS packages are built against the macOS 12 SDK.
+          otool -l "${QT_ROOT}/lib/QtCore.framework/Versions/A/QtCore" | awk '/minos/ { print; exit }'
+
+      - name: Configure CMake
+        env:
+          VCPKG_ROOT: ${{ env.VCPKG_ROOT }}
+          VCPKG_DEFAULT_TRIPLET: x64-osx
+          MACOSX_DEPLOYMENT_TARGET: "12.0"
+          CC: clang
+          CXX: clang++
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          cmake --preset macos-vulkan-x64 -DRTS_BUILD_MAPEDITOR=ON -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR}" \
+            2>&1 | tee logs/configure_macos_intel.log
+
+      - name: Save vcpkg binary cache
+        if: steps.vcpkg_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg-bincache
+          key: vcpkg-bincache-macos-15-intel-x64-12-${{ hashFiles('vcpkg.json', 'cmake/triplets/x64-osx.cmake', 'cmake/ports/**') }}
+
+      - name: Build Zero Hour and Generals
+        run: |
+          set -euo pipefail
+          jobs="$(sysctl -n hw.ncpu)"
+          cmake --build build/macos-vulkan-x64 --target z_generals g_generals MapEditorTests MapEditorEngine MapEditor -j "${jobs}" \
+            2>&1 | tee logs/build_macos_intel.log
+          ./build/macos-vulkan-x64/Core/MapEditorTests
+          test -f build/macos-vulkan-x64/Core/WorldBuilderX
+          test -f build/macos-vulkan-x64/Core/libMapEditorEngine.dylib
+          grep -q "GeneralsX embedded Cocoa view" \
+            build/macos-vulkan-x64/_deps/sdl3-src/src/video/cocoa/SDL_cocoawindow.m
+          grep -q "GeneralsX monterey vertex stride" \
+            build/macos-vulkan-x64/_deps/dxvk-src-generalsx/src/dxvk/dxvk_context.cpp
+          grep -q "GeneralsX monterey stride feature" \
+            build/macos-vulkan-x64/_deps/dxvk-src-generalsx/src/dxvk/dxvk_graphics.cpp
+          grep -q "GeneralsX monterey null descriptor" \
+            build/macos-vulkan-x64/_deps/dxvk-src-generalsx/src/dxvk/dxvk_context.cpp
+
+      - name: Bundle apps
+        run: |
+          set -euo pipefail
+          ./scripts/build/macos/bundle-macos-intel.sh zh 2>&1 | tee logs/bundle_zh_intel.log
+          ./scripts/build/macos/bundle-macos-intel.sh generals 2>&1 | tee logs/bundle_generals_intel.log
+          ./scripts/build/macos/bundle-macos-intel-worldbuilder.sh 2>&1 | tee logs/bundle_worldbuilder_intel.log
+
+      - name: Verify bundle architecture and deployment target
+        run: |
+          set -euo pipefail
+          ./scripts/build/macos/verify-macos-intel-bundle.sh zerohour-intel-mac-v0.15.zip \
+            2>&1 | tee logs/verify_zh_intel.log
+          ./scripts/build/macos/verify-macos-intel-bundle.sh generals-intel-mac-v0.15.zip \
+            2>&1 | tee logs/verify_generals_intel.log
+          ./scripts/build/macos/verify-macos-intel-bundle.sh worldbuilderx-intel-mac-v0.15.zip \
+            2>&1 | tee logs/verify_worldbuilder_intel.log
+
+      - name: Smoke test data-missing launch
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          ./scripts/build/macos/smoke-macos-intel.sh zerohour-intel-mac-v0.15.zip \
+            2>&1 | tee logs/smoke_zh_intel.log
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs-macos-intel
+          path: logs/
+          retention-days: 14
+
+      - name: Upload Zero Hour app
+        uses: actions/upload-artifact@v7
+        with:
+          name: zerohour-intel-mac-v0.15.zip
+          path: zerohour-intel-mac-v0.15.zip
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload Generals app
+        uses: actions/upload-artifact@v7
+        with:
+          name: generals-intel-mac-v0.15.zip
+          path: generals-intel-mac-v0.15.zip
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload WorldBuilderX app
+        uses: actions/upload-artifact@v7
+        with:
+          name: worldbuilderx-intel-mac-v0.15.zip
+          path: worldbuilderx-intel-mac-v0.15.zip
+          archive: false
+          retention-days: 90
+          if-no-files-found: error

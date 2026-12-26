@@ -240,6 +240,7 @@ target_link_libraries(z_gameenginedevice PRIVATE
 )
 
 target_link_libraries(z_gameenginedevice PUBLIC
+    corei_platform
     corei_gameenginedevice_public
     z_gameengine
 )

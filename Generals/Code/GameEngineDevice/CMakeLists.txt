@@ -215,6 +215,7 @@ target_link_libraries(g_gameenginedevice PRIVATE
 )
 
 target_link_libraries(g_gameenginedevice PUBLIC
+    corei_platform
     corei_gameenginedevice_public
     g_gameengine
 )

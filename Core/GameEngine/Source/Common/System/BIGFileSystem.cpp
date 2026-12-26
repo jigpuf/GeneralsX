@@ -43,6 +43,8 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <string>
 
 #if defined(_UNIX)
 #include <strings.h>
@@ -692,7 +694,41 @@ static void loadBaseGeneralsAssetsForZH(TBigFileSystem* fileSystem, const AsciiS
 	AsciiString siblingGenerals = rootZhDir;
 	siblingGenerals.concat("/../Generals");
 	if (tryLoadBigFiles(fileSystem, siblingGenerals, "default-sibling-generals", FALSE, FALSE)) {
+		fprintf(stderr, "[BIG] Mounted base Generals data: %s\n", siblingGenerals.str());
+		fflush(stderr);
+		if (TheLocalFileSystem != nullptr) {
+			TheLocalFileSystem->setGeneralsFallbackPath(siblingGenerals);
+		}
 		return;
+	}
+
+	// GeneralsX @bugfix Cursor 19/12/2026 The Mac Zero Hour layout keeps base archives in
+	// the sibling folder "Generals Data", not "Generals". Match that name without
+	// regard to case, and mount those archives after Zero Hour so ZH files still win.
+	{
+		std::filesystem::path zhPath(rootZhDir.str());
+		std::error_code ec;
+		std::filesystem::path parent = zhPath.parent_path();
+		if (!parent.empty() && std::filesystem::is_directory(parent, ec)) {
+			for (const auto& entry : std::filesystem::directory_iterator(parent, ec)) {
+				if (!entry.is_directory()) {
+					continue;
+				}
+				const std::string name = entry.path().filename().string();
+				if (!equalsIgnoreCase(name.c_str(), "Generals Data") && !equalsIgnoreCase(name.c_str(), "Generals")) {
+					continue;
+				}
+				AsciiString candidate(entry.path().string().c_str());
+				if (tryLoadBigFiles(fileSystem, candidate, "default-sibling-generals-data", FALSE, FALSE)) {
+					fprintf(stderr, "[BIG] Mounted base Generals data: %s\n", candidate.str());
+					fflush(stderr);
+					if (TheLocalFileSystem != nullptr) {
+						TheLocalFileSystem->setGeneralsFallbackPath(candidate);
+					}
+					return;
+				}
+			}
+		}
 	}
 
 	// Fallback to any ZH_Generals folder without requiring primary archive check
@@ -703,6 +739,9 @@ static void loadBaseGeneralsAssetsForZH(TBigFileSystem* fileSystem, const AsciiS
 	if (tryLoadBigFiles(fileSystem, steamGeneralsLower, "default-zh-generals-lower", FALSE, FALSE)) {
 		return;
 	}
+
+	fprintf(stderr, "[BIG] Base Generals data was not mounted; base-game textures will be missing\n");
+	fflush(stderr);
 }
 #endif
 
@@ -948,6 +987,10 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 			normalFilenameList.insert(*it);
 		} else if (loadOneArchiveFile(*it, overwrite)) {
 			actuallyAdded = TRUE;
+			if (!allowPatchPrecedence) {
+				fprintf(stderr, "[BIG] Mounted base Generals archive: %s\n", it->str());
+				fflush(stderr);
+			}
 		}
 
 		it++;
@@ -967,6 +1010,8 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 		while (normIt != normalFilenameList.end()) {
 			if (loadOneArchiveFile(*normIt, FALSE)) {
 				actuallyAdded = TRUE;
+				fprintf(stderr, "[BIG] Mounted base Generals archive: %s\n", normIt->str());
+				fflush(stderr);
 			}
 
 			normIt++;

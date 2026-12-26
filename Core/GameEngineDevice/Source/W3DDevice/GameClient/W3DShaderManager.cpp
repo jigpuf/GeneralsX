@@ -53,6 +53,8 @@
 //
 //-----------------------------------------------------------------------------
 
+#include <cstdio>
+
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/assetmgr.h"
@@ -1980,6 +1982,15 @@ Int TerrainShaderPixelShader::init()
 #ifdef DISABLE_PIXEL_SHADERS
 	return false;
 #endif
+#if defined(__APPLE__)
+	// GeneralsX @bugfix Cursor 17/12/2026 macOS 12 MoltenVK samples the ps.1.1
+	// terrain shader's second texture as black, so the ground stays black no
+	// matter what the atlas mips contain. The 2-stage path modulates the atlas
+	// by vertex diffuse and is the next shader in this list.
+	fprintf(stderr, "[GeneralsX] terrain pixel shader skipped; using 2-stage fixed function\n");
+	fflush(stderr);
+	return FALSE;
+#endif
 	//this shader will also use the 2Stage shader for some of the passes so initialize it too.
 	if (terrainShader2Stage.init() && (res=W3DShaderManager::getChipset()) >= DC_GENERIC_PIXEL_SHADER_1_1)
 	{
@@ -2305,6 +2316,15 @@ Int RoadShaderPixelShader::shutdown()
 Int RoadShaderPixelShader::init()
 {
 	Int res;
+
+#if defined(__APPLE__)
+	// GeneralsX @bugfix Cursor 17/12/2026 roadnoise2.pso multiplies the road by a
+	// cloud/noise sample. An unbound MoltenVK image is bright magenta and keeps
+	// the road's alpha, which is why the strips stayed magenta in v0.7.
+	fprintf(stderr, "[GeneralsX] road pixel shader skipped; using 2-stage fixed function\n");
+	fflush(stderr);
+	return FALSE;
+#endif
 
 	//this shader will also use the 2Stage shader for some of the passes so initialize it too.
 	if (roadShader2Stage.init() && (res=W3DShaderManager::getChipset()) >= DC_GENERIC_PIXEL_SHADER_1_1)
@@ -3635,6 +3655,11 @@ Int FlatTerrainShaderPixelShader::init()
 
 #ifdef DISABLE_PIXEL_SHADERS
 	return false;
+#endif
+#if defined(__APPLE__)
+	fprintf(stderr, "[GeneralsX] flat terrain pixel shader skipped; using 2-stage fixed function\n");
+	fflush(stderr);
+	return FALSE;
 #endif
 
 	//this shader will also use the 2Stage shader for some of the passes so initialize it too.

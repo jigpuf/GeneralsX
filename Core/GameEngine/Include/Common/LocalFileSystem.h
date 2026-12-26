@@ -49,6 +49,11 @@ public:
 	// This no-op default allows Win32LocalFileSystem to inherit it unchanged.
 	virtual void setAssetRootPath(const AsciiString& /*path*/) {}
 
+	// GeneralsX @bugfix Cursor 19/12/2026 Zero Hour on the Mac layout keeps base
+	// Generals archives in a sibling folder. Loose files from that folder are a
+	// second lookup root, below the Zero Hour asset root.
+	virtual void setGeneralsFallbackPath(const AsciiString& /*path*/) {}
+
 protected:
 };
 

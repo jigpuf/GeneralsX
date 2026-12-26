@@ -72,6 +72,16 @@ HORIZONTAL_SLIDER_THUMB_POSITION = HORIZONTAL_SLIDER_THUMB_HEIGHT *2/3
 
 inline void GadgetSliderGetMinMax( GameWindow *g, Int *min, Int *max )
 {
+	// GeneralsX @bugfix Cursor 20/12/2026 Options menus can open with a layout that lacks a slider.
+	if (g == nullptr)
+	{
+		if (min)
+			*min = 0;
+		if (max)
+			*max = 0;
+		return;
+	}
+
 	SliderData *sData = (SliderData *)g->winGetUserData();
 
 	*max = sData->maxVal;
@@ -82,6 +92,9 @@ inline void GadgetSliderGetMinMax( GameWindow *g, Int *min, Int *max )
 // GeneralsX @tweak felipebraz 20/06/2026 Add GadgetSliderSetMinMax to allow dynamically setting slider min/max bounds
 inline void GadgetSliderSetMinMax( GameWindow *win, Int min, Int max )
 {
+	if (win == nullptr)
+		return;
+
 	TheWindowManager->winSendSystemMsg( win,
 																			GSM_SET_MIN_MAX,
 																			min,
@@ -92,6 +105,9 @@ inline GameWindow *GadgetSliderGetThumb( GameWindow *g ) { return g->winGetChild
 
 inline void GadgetSliderSetPosition( GameWindow *win, Int pos )
 {
+	if (win == nullptr)
+		return;
+
 	TheWindowManager->winSendSystemMsg( win,
 																			GSM_SET_SLIDER,
 																			pos,
@@ -100,6 +116,9 @@ inline void GadgetSliderSetPosition( GameWindow *win, Int pos )
 
 inline Int GadgetSliderGetPosition( GameWindow *win )
 {
+	if (win == nullptr)
+		return -1;
+
 	SliderData *sData = (SliderData *)win->winGetUserData();
 	if (sData)
 	{

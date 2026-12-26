@@ -1118,11 +1118,57 @@ bool DDSFileClass::Get_4x4_Block(
 		}
 		break;
 	case WW3D_FORMAT_DXT2:
-		return false;
 	case WW3D_FORMAT_DXT3:
-		return false;
+		{
+			// GeneralsX @bugfix Cursor 17/12/2026 DXT2/DXT3 previously returned without
+			// writing. v0.7 expanded those files to A8R8G8B8 and then stored nothing,
+			// so the upload stayed empty and the old magenta sample did not change.
+			const unsigned blocks_per_row=max((Get_Width(level)+3)/4,1u);
+			const unsigned char* block=Get_Memory_Pointer(level)+(source_x/4)*16+((source_y/4)*blocks_per_row)*16;
+			const unsigned char* alpha_block=block;
+			const unsigned char* color_block=block+8;
+			unsigned col0=RGB565_To_ARGB8888(*(unsigned short*)&color_block[0]);
+			unsigned col1=RGB565_To_ARGB8888(*(unsigned short*)&color_block[2]);
+			if (has_hsv_shift) {
+				Recolor(col0,hsv_shift);
+				Recolor(col1,hsv_shift);
+			}
+			// Explicit-alpha blocks always use the four-color palette.
+			unsigned colors[4];
+			colors[0]=col0;
+			colors[1]=col1;
+			colors[2]=Combine_Colors(col1,col0,85);
+			colors[3]=Combine_Colors(col0,col1,85);
+			const bool premultiplied=(Format==WW3D_FORMAT_DXT2);
+			bool contains_alpha=false;
+			for (int y=0;y<4;++y) {
+				unsigned char* tmp_dest_ptr=dest_ptr;
+				dest_ptr+=dest_pitch;
+				unsigned char line=color_block[4+y];
+				for (int x=0;x<4;++x) {
+					const int pixel=y*4+x;
+					const unsigned a4=(alpha_block[pixel>>1]>>((pixel&1)?4:0))&0xF;
+					unsigned alpha=a4*17u;
+					if (alpha!=0xff) contains_alpha=true;
+					unsigned dest_pixel=colors[line&3];
+					line>>=2;
+					if (premultiplied && alpha>0 && alpha<255) {
+						unsigned b=dest_pixel&0xff;
+						unsigned g=(dest_pixel>>8)&0xff;
+						unsigned r=(dest_pixel>>16)&0xff;
+						b=(b*255u)/alpha; if (b>255u) b=255u;
+						g=(g*255u)/alpha; if (g>255u) g=255u;
+						r=(r*255u)/alpha; if (r>255u) r=255u;
+						dest_pixel=b|(g<<8)|(r<<16);
+					}
+					dest_pixel|=alpha<<24;
+					BitmapHandlerClass::Write_B8G8R8A8(tmp_dest_ptr,dest_format,dest_pixel);
+					tmp_dest_ptr+=dest_bpp;
+				}
+			}
+			return contains_alpha;
+		}
 	case WW3D_FORMAT_DXT4:
-		return false;
 	case WW3D_FORMAT_DXT5:
 		{
 			// Init alphas
@@ -1185,9 +1231,9 @@ bool DDSFileClass::Get_4x4_Block(
 				dest_ptr+=dest_pitch;
 				unsigned char line=color_block[4+y];
 				for (int x=0;x<4;++x,bit_idx+=3) {
-					unsigned alpha_value=alphas[alpha_indices[aii++]];
-					contains_alpha&=alpha_value;
-					alpha_value<<=24;
+					unsigned alpha_byte=alphas[alpha_indices[aii++]];
+					contains_alpha&=alpha_byte;
+					unsigned alpha_value=alpha_byte<<24;
 
 					// Extract color
 
@@ -1196,6 +1242,16 @@ bool DDSFileClass::Get_4x4_Block(
 					case 1: dest_pixel=col1|alpha_value; break;
 					case 2: dest_pixel=Combine_Colors(col1,col0,85)|alpha_value; break;
 					case 3: dest_pixel=Combine_Colors(col0,col1,85)|alpha_value; break;
+					}
+					// DXT4 stores premultiplied color. Expand it so the RGB channels match DXT5.
+					if (Format==WW3D_FORMAT_DXT4 && alpha_byte>0 && alpha_byte<255) {
+						unsigned b=dest_pixel&0xff;
+						unsigned g=(dest_pixel>>8)&0xff;
+						unsigned r=(dest_pixel>>16)&0xff;
+						b=(b*255u)/alpha_byte; if (b>255u) b=255u;
+						g=(g*255u)/alpha_byte; if (g>255u) g=255u;
+						r=(r*255u)/alpha_byte; if (r>255u) r=255u;
+						dest_pixel=b|(g<<8)|(r<<16)|alpha_value;
 					}
 					line>>=2;
 
