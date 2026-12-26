@@ -209,6 +209,10 @@ Bool FFmpegFile::decodePacket()
 	int result = av_read_frame(m_fmtCtx, m_packet);
 	if (result == AVERROR_EOF)
 		return false;
+	// GeneralsX @bugfix Cursor 26/12/2026 A read error other than EOF used to fall through
+	// and decode a stale packet, which could drop the sound with no log.
+	if (result < 0)
+		return false;
 
 	const int stream_idx = m_packet->stream_index;
 	DEBUG_ASSERTCRASH(m_streams.size() > stream_idx, ("stream index out of bounds"));

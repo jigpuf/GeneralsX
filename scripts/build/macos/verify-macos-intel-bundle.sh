@@ -28,7 +28,7 @@ with open(plist_path, "rb") as handle:
 errors = []
 if str(plist.get("LSMinimumSystemVersion")) != "12.0":
     errors.append(f"LSMinimumSystemVersion is {plist.get('LSMinimumSystemVersion')!r}, expected 12.0")
-expected_version = os.environ.get("GX_BUNDLE_VERSION", "0.14")
+expected_version = os.environ.get("GX_BUNDLE_VERSION", "0.15")
 if str(plist.get("CFBundleShortVersionString")) != expected_version:
     errors.append(f"CFBundleShortVersionString is {plist.get('CFBundleShortVersionString')!r}, expected {expected_version}")
 if str(plist.get("CFBundleVersion")) != expected_version:
